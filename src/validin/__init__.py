@@ -5,7 +5,8 @@ Validin - Python SDK for Validin APIs.
 __version__ = "0.1.0"
 __author__ = "Sreekar Madabushi"
 
-from .indicator import Annotation, Indicator, IndicatorType
+from .annotation import Annotation
+from .indicator import Indicator, IndicatorType
 from .domain import Domain
 from .ip import ASN, IP, IPv4, IPv6, Location
 

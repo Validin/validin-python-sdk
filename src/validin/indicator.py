@@ -64,12 +64,3 @@ class Indicator:
     @staticmethod
     def _serialize_helper(item):
         return item.to_dict() if hasattr(item, "to_dict") else item
-
-
-class Annotation:
-    """
-    Placeholder class to be replaced with the full Annotation model implementation.
-    """
-
-    # TODO: flesh out the Annotation data model
-    pass

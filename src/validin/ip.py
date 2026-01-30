@@ -2,9 +2,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
-from typing import Iterable, Optional, Union
+from typing import Any, Iterable, Optional, TYPE_CHECKING, Union
 
-from .indicator import Annotation, Indicator, IndicatorType
+from .annotation import Annotation
+from .indicator import Indicator, IndicatorType
+
+if TYPE_CHECKING:
+    from .client import ValidinClient
 
 
 @dataclass
@@ -180,6 +184,65 @@ class IP(Indicator):
         except ValueError as exc:
             raise ValueError(f"Invalid IP address '{value}'") from exc
 
+    def update(self) -> "IP":
+        """
+        Refresh this IP's metadata via the reputation API.
+        """
+
+        client = self._require_dns_client()
+        refreshed = client.get_reputation(self)
+
+        self.cloud = getattr(refreshed, "cloud", self.cloud)
+        self.location = getattr(refreshed, "location", self.location)
+        self.cidrs = getattr(refreshed, "cidrs", self.cidrs)
+        self.ownership = getattr(refreshed, "ownership", self.ownership)
+        self.annotations = list(refreshed.annotations)
+        return self
+
+    def _require_dns_client(self) -> "ValidinClient":
+        if self.client is None:
+            raise RuntimeError(
+                "This IP instance is not associated with a ValidinClient; "
+                "attach a client before calling update."
+            )
+        return self.client
+
+    def dns(self, **kwargs: Any):
+        """
+        Query DNS history for this IP via the attached client.
+        """
+
+        if "indicator" in kwargs:
+            raise TypeError("indicator is managed by IP.dns")
+
+        client = self._require_dns_client()
+        return client.get_dns_history(indicator=self, **kwargs)
+
+    def _category_query(self, *categories: str, **kwargs: Any):
+        if not categories:
+            raise ValueError("At least one DNS category is required")
+        if "categories_include" in kwargs:
+            raise TypeError("categories_include is managed by IP helpers")
+        return self.dns(categories_include=list(categories), **kwargs)
+
+    def A(self, **kwargs: Any):
+        if isinstance(self._ip, IPv6Address):
+            raise ValueError("A records are available only for IPv4 indicators")
+        return self._category_query("A", **kwargs)
+
+    def AAAA(self, **kwargs: Any):
+        if isinstance(self._ip, IPv4Address):
+            raise ValueError("AAAA records are available only for IPv6 indicators")
+        return self._category_query("AAAA", **kwargs)
+
+    def PTR(self, **kwargs: Any):
+        client = self._require_dns_client()
+        if "indicator" in kwargs or "key" in kwargs:
+            raise TypeError("indicator/key arguments are managed by IP.PTR")
+        if kwargs:
+            raise TypeError("PTR helper does not accept additional keyword arguments")
+        return client.get_ptr_history(indicator=self)
+
 
 class IPv4(IP):
     def __init__(self, value: str, **kwargs) -> None:
@@ -194,3 +257,4 @@ class IPv6(IP):
         if not isinstance(self._ip, IPv6Address):
             raise ValueError(f"{value} is not a valid IPv6 address")
         self.ipv4_mapped = self._ip.ipv4_mapped
+
