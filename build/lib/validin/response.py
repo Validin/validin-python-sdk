@@ -3,8 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from ipaddress import ip_address, IPv4Address, IPv6Address
-from typing import Any, Mapping, Optional, Tuple, TYPE_CHECKING
+from typing import Any, Iterable, Mapping, Optional, Tuple, TYPE_CHECKING
 
+from .annotation import Annotation
 from .dns_record import DNSRecord
 from .domain import Domain
 from .indicator import Indicator, IndicatorType
@@ -23,7 +24,7 @@ class ValidinResponse:
     query_key: str
     query_opts: Mapping[str, Any]
     status: str
-    records: Mapping[str, Tuple[DNSRecord, ...]] = field(default_factory=dict)
+    records: Mapping[str, Tuple[Any, ...]] = field(default_factory=dict)
     records_returned: int = 0
     limited: bool = False
     raw: Mapping[str, Any] | None = None
@@ -87,7 +88,7 @@ class ValidinResponse:
             for entries in self.records.values():
                 yield from entries
 
-    def get(self, record_type: str) -> Tuple[DNSRecord, ...]:
+    def get(self, record_type: str) -> Tuple[Any, ...]:
         return self.records.get(record_type, ())
 
     def to_dict(self) -> Mapping[str, Any]:
@@ -115,9 +116,14 @@ class ValidinResponse:
         key_type_override: Optional[IndicatorType],
         record_class=DNSRecord,
         client: Optional["ValidinClient"] = None,
-    ) -> DNSRecord:
+    ):
         if isinstance(item, record_class):
+            if isinstance(item, Indicator) and item.client is None:
+                item.client = client
             return item
+
+        if not isinstance(item, Mapping):
+            raise TypeError("Record payload must be a mapping")
 
         category = item.get("category") or record_type
 
@@ -126,6 +132,14 @@ class ValidinResponse:
 
         key_intel = item.get("key_intel")
         value_intel = item.get("value_intel")
+
+        if isinstance(record_class, type) and issubclass(record_class, Indicator):
+            return ValidinResponse._build_indicator(
+                value=value_value,
+                type_hint=key_type_override,
+                intel=value_intel,
+                client=client,
+            )
 
         key = ValidinResponse._build_indicator(
             value=key_value,
@@ -228,21 +242,22 @@ class ValidinResponse:
         intel: Optional[Mapping[str, Any]] = None,
         client: Optional["ValidinClient"] = None,
     ) -> Indicator:
-
         informational = (intel or {}).get('informational', {})
 
         if indicator_type == IndicatorType.DOMAIN:
-            return Domain(
+            indicator = Domain(
                 value=value,
                 etld=informational.get('structure', {}).get("etld"),
                 e2ld=informational.get('structure', {}).get("e2ld"),
                 client=client,
             )
+            return ValidinResponse._attach_annotations(indicator, intel)
         if indicator_type == IndicatorType.IP:
             try:
                 parsed = ip_address(value)
             except ValueError:
-                return IP(value=value, client=client)
+                indicator = IP(value=value, client=client)
+                return ValidinResponse._attach_annotations(indicator, intel)
 
             location = None
             location_data = informational.get("location")
@@ -276,22 +291,65 @@ class ValidinResponse:
 
             if isinstance(parsed, IPv4Address):
                 cidrs = [IPv4(value=str(c)) for c in informational.get("cidrs", [])]
-                return IPv4(
+                indicator = IPv4(
                     value=str(parsed),
                     location=location,
                     ownership=ownership_data,
                     cidrs=cidrs,
                     client=client,
                 )
+                return ValidinResponse._attach_annotations(indicator, intel)
 
             cidrs = [IPv6(value=str(c)) for c in informational.get("cidrs", [])]
-            return IPv6(
+            indicator = IPv6(
                 value=str(parsed),
                 location=location,
                 ownership=ownership_data,
                 cidrs=cidrs,
                 client=client,
             )
+            return ValidinResponse._attach_annotations(indicator, intel)
         if indicator_type == IndicatorType.HASH:
-            return Indicator(value=value, type=IndicatorType.HASH, client=client)
-        return Indicator(value=value, type=IndicatorType.STRING, client=client)
+            indicator = Indicator(value=value, type=IndicatorType.HASH, client=client)
+            return ValidinResponse._attach_annotations(indicator, intel)
+        indicator = Indicator(value=value, type=IndicatorType.STRING, client=client)
+        return ValidinResponse._attach_annotations(indicator, intel)
+
+    @classmethod
+    def _attach_annotations(
+        cls,
+        indicator: Indicator,
+        intel: Optional[Mapping[str, Any]] = None,
+    ) -> Indicator:
+        if not intel:
+            return indicator
+
+        entries = intel.get("annotations")
+        if not isinstance(entries, Iterable):
+            return indicator
+
+        for entry in entries:
+            if not isinstance(entry, Mapping):
+                continue
+            key_indicator = None
+            key_value = entry.get("key")
+            if key_value not in (None, ""):
+                key_type_hint = entry.get("key_type")
+                type_hint = (
+                    cls._normalize_indicator_type(key_type_hint)
+                    if key_type_hint
+                    else indicator.type
+                )
+                key_indicator = cls._indicator_from_type(
+                    str(key_value),
+                    type_hint,
+                    intel=None,
+                    client=indicator.client,
+                )
+            try:
+                annotation = Annotation.from_payload(entry, indicator=key_indicator)
+            except Exception:
+                continue
+            indicator.annotations.append(annotation)
+
+        return indicator

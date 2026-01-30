@@ -4,6 +4,7 @@ pyproject.toml
 setup.cfg
 src/validin/__init__.py
 src/validin/annotation.py
+src/validin/certificate.py
 src/validin/client.py
 src/validin/crawl.py
 src/validin/dns_record.py
