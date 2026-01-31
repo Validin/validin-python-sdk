@@ -20,12 +20,13 @@ class Location:
     city: Optional[str] = None
     state: Optional[str] = None
     cidr: Optional["IP"] = None
+    client: Optional["ValidinClient"] = None
 
     def __post_init__(self) -> None:
         if isinstance(self.cidr, str):
-            self.cidr = IP(self.cidr)
+            self.cidr = IP(self.cidr, client=client)
         elif isinstance(self.cidr, dict):
-            self.cidr = IP(**self.cidr)
+            self.cidr = IP(**self.cidr, client=client)
 
         self.latitude = self._coerce_float(self.latitude)
         self.longitude = self._coerce_float(self.longitude)
@@ -67,6 +68,7 @@ class ASN(Indicator):
         name: Optional[str] = None,
         cidrs: Optional[Iterable[Union["IP", str]]] = None,
         annotations: Optional[Iterable[Annotation]] = None,
+        client: Optional["ValidinClient"] = None
     ) -> None:
         super().__init__(
             value=asn,
@@ -76,7 +78,8 @@ class ASN(Indicator):
         self.owner = owner
         self.country = country
         self.name = name
-        self.cidrs = [self._coerce_ip(cidr) for cidr in (cidrs or [])]
+        self.cidrs = [self._coerce_ip(cidr, client=client) for cidr in (cidrs or [])]
+        self.client = client
 
     def to_dict(self) -> dict:
         payload = super().to_dict()
@@ -96,7 +99,7 @@ class ASN(Indicator):
             return cidr
         if isinstance(cidr, dict):
             return IP(**cidr)
-        return IP(cidr)
+        return IP(cidr, client=self.client)
 
 
 class IP(Indicator):
@@ -184,7 +187,7 @@ class IP(Indicator):
         except ValueError as exc:
             raise ValueError(f"Invalid IP address '{value}'") from exc
 
-    def update(self) -> "IP":
+    def enrich(self) -> "IP":
         """
         Refresh this IP's metadata via the reputation API.
         """
@@ -243,6 +246,10 @@ class IP(Indicator):
             raise TypeError("PTR helper does not accept additional keyword arguments")
         return client.get_ptr_history(indicator=self)
 
+    def extra(self):
+        client = self._require_dns_client()
+        return client.get_extra_history(indicator=self)
+
 
 class IPv4(IP):
     def __init__(self, value: str, **kwargs) -> None:
@@ -257,4 +264,3 @@ class IPv6(IP):
         if not isinstance(self._ip, IPv6Address):
             raise ValueError(f"{value} is not a valid IPv6 address")
         self.ipv4_mapped = self._ip.ipv4_mapped
-

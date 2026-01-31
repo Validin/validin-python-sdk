@@ -1,13 +1,15 @@
 import base64
 import binascii
 from datetime import date, datetime
-from typing import Any, Iterable, Mapping, Optional, Union
+import re
+from typing import Any, Iterable, Mapping, Optional, Pattern, Union
 
 import requests
 
 from .domain import Domain
 from .indicator import Indicator, IndicatorType
 from .ip import IP
+from .lookalike import LookalikeRecord
 from .response import ValidinResponse
 from .utils import (
     detect_indicator_type,
@@ -350,3 +352,199 @@ class ValidinClient:
 
         payload = self._get(path, params=params or None)
         return ValidinResponse.from_payload(payload, client=self)
+
+    def get_extra_history(
+        self,
+        indicator: Optional[Union[Indicator, str]] = None,
+        *,
+        key: Optional[str] = None,
+        indicator_type: Optional[Union[str, IndicatorType]] = None,
+    ):
+        """
+        Retrieve extended DNS history for a domain, IP, or string indicator.
+        """
+
+        if indicator is not None and key is not None:
+            raise ValueError("Provide indicator or key, but not both.")
+        if indicator is None and key is None:
+            raise ValueError("An indicator or key is required.")
+
+        key_value: Optional[str] = None
+        derived_type: Optional[str] = None
+        if indicator is not None:
+            if isinstance(indicator, Indicator):
+                key_value = indicator.value
+                derived_type = indicator.type.value
+            else:
+                key_value = str(indicator)
+        else:
+            key_value = str(key)
+
+        if key_value is None or not str(key_value).strip():
+            raise ValueError("indicator/key must not be empty.")
+        key_value = str(key_value).strip()
+
+        normalized_type = normalize_indicator_type(indicator_type)
+        type_value = normalized_type or derived_type
+        if type_value is None:
+            type_value = detect_indicator_type(key_value)
+
+        params: dict[str, Any] = {}
+        if type_value == IndicatorType.DOMAIN.value:
+            path = f"api/axon/domain/dns/extra/{key_value}"
+        elif type_value == IndicatorType.IP.value:
+            path = f"api/axon/ip/dns/extra/{key_value}"
+        elif type_value == IndicatorType.STRING.value:
+            path = "api/axon/string/dns/extra2"
+            params["string"] = key_value
+        else:
+            raise ValueError(
+                "get_extra_history supports only domain, ip, or string indicators"
+            )
+
+        payload = self._get(path, params=params or None)
+        return ValidinResponse.from_payload(payload, client=self)
+
+    def get_lookalikes(
+        self,
+        target: Union[str, Domain, Pattern[str]],
+        *,
+        excludes: Optional[Union[str, Iterable[str]]] = None,
+        limit: Optional[int] = None,
+        lookback: Optional[int] = None,
+        depth: Optional[str] = None,
+        similarity: Optional[int] = None,
+    ):
+        """
+        Retrieve lookalike domains via the Validin lookalike APIs.
+        """
+
+        params: dict[str, Any] = {}
+        exclude_value = self._normalize_excludes(excludes)
+        if exclude_value:
+            params["exclude"] = exclude_value
+
+        depth_value = None
+        if depth is not None:
+            depth_lower = depth.lower()
+            allowed_depths = {"labels", "subdomains", "fqdns"}
+            if depth_lower not in allowed_depths:
+                raise ValueError(
+                    "depth must be one of 'labels', 'subdomains', or 'fqdns'"
+                )
+            depth_value = depth_lower
+            params["depth"] = depth_value
+
+        if limit is not None:
+            params["limit"] = self._bounded_int(limit, 1, 250, "limit")
+        if lookback is not None:
+            params["lookback"] = self._bounded_int(lookback, 1, 90, "lookback")
+
+        domain_value: Optional[str] = None
+        regex_value: Optional[str] = None
+
+        if isinstance(target, Domain):
+            domain_value = target.value
+        elif isinstance(target, re.Pattern):
+            regex_value = target.pattern
+        elif isinstance(target, str):
+            domain_value = target.strip()
+        else:
+            raise TypeError("target must be a Domain, string, or regex pattern")
+
+        if isinstance(target, re.Pattern):
+            if similarity is not None:
+                raise TypeError("similarity is not supported for regex lookups")
+            params["regex"] = regex_value
+            path = "api/lookalike/regex"
+        else:
+            if not domain_value:
+                raise ValueError("Domain value cannot be empty for lookalike lookup")
+            if similarity is not None:
+                params["similarity"] = self._bounded_int(similarity, 1, 4, "similarity")
+            path = f"api/lookalike/domain/{domain_value}"
+
+        payload = self._get(path, params=params or None)
+        records = [
+            record
+            for record in (
+                self._build_lookalike_record(entry)
+                for entry in (payload.get("records") or [])
+            )
+            if record is not None
+        ]
+
+        query_key = domain_value or regex_value or ""
+        return ValidinResponse(
+            query_key=query_key,
+            query_opts=payload.get("query_opts", {}) or {},
+            status=payload.get("status", "ok"),
+            records={"lookalikes": tuple(records)},
+            records_returned=len(records),
+            limited=bool(payload.get("limited", False)),
+            raw=payload,
+        )
+
+    @staticmethod
+    def _normalize_excludes(value: Optional[Union[str, Iterable[str]]]) -> Optional[str]:
+        if value in (None, "",):
+            return None
+        if isinstance(value, str):
+            items = value.split(",")
+        else:
+            items = list(value)
+        normalized = [
+            str(item).strip()
+            for item in items
+            if item not in (None, "",) and str(item).strip()
+        ]
+        return ",".join(normalized) if normalized else None
+
+    @staticmethod
+    def _bounded_int(value: Union[int, str], minimum: int, maximum: int, field: str) -> int:
+        try:
+            int_value = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{field} must be an integer") from exc
+        if not (minimum <= int_value <= maximum):
+            raise ValueError(f"{field} must be between {minimum} and {maximum}")
+        return int_value
+
+    def _build_lookalike_record(self, entry: Mapping[str, Any]) -> Optional[LookalikeRecord]:
+        if not isinstance(entry, Mapping):
+            return None
+        key_value = entry.get("key")
+        if not key_value:
+            return None
+        domain = Domain(value=str(key_value), client=self)
+        timestamp = entry.get("first_seen")
+        first_seen = self._parse_lookalike_timestamp(timestamp)
+        return LookalikeRecord(
+            key=domain,
+            keyword=str(entry.get("keyword", "")),
+            match=str(entry.get("match", "")),
+            similarity=entry.get("similarity"),
+            first_seen=first_seen,
+        )
+
+    @staticmethod
+    def _parse_lookalike_timestamp(value: Optional[str]) -> Optional[datetime]:
+        if not value:
+            return None
+        value = value.strip()
+        if not value:
+            return None
+        replacements = {
+            " UTC": "+00:00",
+        }
+        for old, new in replacements.items():
+            if value.endswith(old):
+                value = value[: -len(old)] + new
+                break
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            try:
+                return datetime.strptime(value, "%Y-%m-%d %H:%M:%S %Z")
+            except ValueError:
+                return None

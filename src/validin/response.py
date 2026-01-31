@@ -270,6 +270,7 @@ class ValidinResponse:
                     city=location_data.get("city"),
                     state=location_data.get("state"),
                     cidr=location_data.get("cidr"),
+                    client=client
                 )
 
             ownership_data = []
@@ -286,6 +287,7 @@ class ValidinResponse:
                         country=entry.get("country"),
                         name=entry.get("name"),
                         cidrs=entry.get("cidrs"),
+                        client=client
                     )
                 )
 

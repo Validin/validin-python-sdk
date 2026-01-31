@@ -64,3 +64,20 @@ class Indicator:
     @staticmethod
     def _serialize_helper(item):
         return item.to_dict() if hasattr(item, "to_dict") else item
+
+    def _require_client(self) -> "ValidinClient":
+        if self.client is None:
+            raise RuntimeError(
+                "This indicator is not associated with a ValidinClient; attach a client first."
+            )
+        return self.client
+
+    def extra(self):
+        """
+        Retrieve extra DNS history for string indicators via the attached client.
+        """
+
+        if self.type != IndicatorType.STRING:
+            raise TypeError("extra() is only available for string indicators")
+        client = self._require_client()
+        return client.get_extra_history(indicator=self)
