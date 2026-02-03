@@ -25,3 +25,9 @@ where = ["src"]
 
 [project.urls]
 "Homepage" = "https://github.com/Validin/validin-python-sdk"
+
+[project.scripts]
+validin = "validin.cli:main"
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]

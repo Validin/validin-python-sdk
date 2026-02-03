@@ -81,12 +81,15 @@ class ValidinResponse:
         return tuple(self.records.keys())
 
     def iter_records(self, *record_types: str):
-        if record_types:
-            for record_type in record_types:
-                yield from self.records.get(record_type, ())
+        if (isinstance(self.records, Mapping)):
+          if record_types:
+              for record_type in record_types:
+                  yield from self.records.get(record_type, ())
+          else:
+              for entries in self.records.values():
+                  yield from entries
         else:
-            for entries in self.records.values():
-                yield from entries
+          yield from self.records or []
 
     def get(self, record_type: str) -> Tuple[Any, ...]:
         return self.records.get(record_type, ())

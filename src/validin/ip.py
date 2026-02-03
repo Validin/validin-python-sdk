@@ -24,9 +24,9 @@ class Location:
 
     def __post_init__(self) -> None:
         if isinstance(self.cidr, str):
-            self.cidr = IP(self.cidr, client=client)
+            self.cidr = IP(self.cidr, client=self.client)
         elif isinstance(self.cidr, dict):
-            self.cidr = IP(**self.cidr, client=client)
+            self.cidr = IP(**self.cidr, client=self.client)
 
         self.latitude = self._coerce_float(self.latitude)
         self.longitude = self._coerce_float(self.longitude)
@@ -78,8 +78,8 @@ class ASN(Indicator):
         self.owner = owner
         self.country = country
         self.name = name
-        self.cidrs = [self._coerce_ip(cidr, client=client) for cidr in (cidrs or [])]
         self.client = client
+        self.cidrs = [self._coerce_ip(cidr, client=self.client) for cidr in (cidrs or [])]
 
     def to_dict(self) -> dict:
         payload = super().to_dict()
@@ -94,12 +94,12 @@ class ASN(Indicator):
         return payload
 
     @staticmethod
-    def _coerce_ip(cidr: Union["IP", str, dict]) -> "IP":
+    def _coerce_ip(cidr: Union["IP", str, dict], client: Optional["ValidinClient"] = None) -> "IP":
         if isinstance(cidr, IP):
             return cidr
         if isinstance(cidr, dict):
             return IP(**cidr)
-        return IP(cidr, client=self.client)
+        return IP(cidr, client=client)
 
 
 class IP(Indicator):

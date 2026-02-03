@@ -4,10 +4,9 @@ from typing import Any, Iterable, Mapping, Optional, TYPE_CHECKING, Union
 
 from .annotation import Annotation
 from .indicator import Indicator, IndicatorType
-from .response import ValidinResponse
-
 if TYPE_CHECKING:
     from .client import ValidinClient
+    from .response import ValidinResponse
 
 
 class Domain(Indicator):
@@ -166,13 +165,13 @@ class _DomainSubdomainHelper:
         self,
         *,
         limit: Optional[int] = None,
-        annotate: Optional[Union[bool, str, Iterable[str]]] = None,
+        enrich: bool = False,
     ):
         client = self._require_client()
         return client.get_subdomains(
             self._domain,
             limit=limit,
-            annotate=annotate,
+            enrich=enrich,
         )
 
     def __getattr__(self, item):

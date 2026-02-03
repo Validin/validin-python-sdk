@@ -2,7 +2,7 @@ import base64
 import binascii
 from datetime import date, datetime
 import re
-from typing import Any, Iterable, Mapping, Optional, Pattern, Union
+from typing import Any, Dict, Iterable, Mapping, Optional, Pattern, Union
 
 import requests
 
@@ -13,7 +13,6 @@ from .lookalike import LookalikeRecord
 from .response import ValidinResponse
 from .utils import (
     detect_indicator_type,
-    normalize_annotate,
     normalize_indicator_type,
     normalize_timestamp,
 )
@@ -42,6 +41,11 @@ class ValidinClient:
         response = self.session.post(url, json=data)
         response.raise_for_status()
         return response.json()
+
+    @staticmethod
+    def _apply_enrich(params: Dict[str, Any], enrich: bool):
+        if enrich:
+            params["annotate"] = "intel"
 
     def ping(self):
         """Ping the Validin API and return the raw response payload."""
@@ -174,7 +178,7 @@ class ValidinClient:
         domain: Union[str, Domain],
         *,
         limit: Optional[int] = None,
-        annotate: Optional[Union[bool, str, Iterable[str]]] = None,
+        enrich: bool = False,
     ):
         """Retrieve tracked subdomains for the supplied domain indicator."""
 
@@ -188,13 +192,11 @@ class ValidinClient:
         if indicator.client is None:
             indicator.client = self
 
-        params = {}
+        params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = int(limit)
 
-        annotate_value = normalize_annotate(annotate)
-        if annotate_value is not None:
-            params["annotate"] = annotate_value
+        self._apply_enrich(params, enrich)
 
         path = f"api/axon/domain/subdomains/{indicator.value}"
         payload = self._get(path, params=params or None)
@@ -210,7 +212,7 @@ class ValidinClient:
         last_seen: Optional[Union[str, int, float, datetime, date]] = None,
         limit: Optional[int] = None,
         lookback: Optional[int] = None,
-        annotate: Optional[Union[bool, str, Iterable[str]]] = None,
+        enrich: bool = False,
         categories_include: Optional[Iterable[str]] = None,
         exclude_nx: bool = False,
     ):
@@ -225,7 +227,7 @@ class ValidinClient:
             last_seen: End timestamp (string, int/epoch, date/datetime).
             limit: Maximum number of records to return.
             lookback: Number of days to look back; overrides first/last filters.
-            annotate: Enable annotations ("tags", "popularity", "intel") or True/False.
+            enrich: When True, request Validin intel annotations.
             categories_include: Iterable of record categories to include (comma-delimited in query).
             exclude_nx: Whether to exclude NXDOMAIN results.
         """
@@ -236,7 +238,7 @@ class ValidinClient:
         if indicator is None and key is None:
             raise ValueError("An indicator or key is required.")
 
-        params = {}
+        params: Dict[str, Any] = {}
 
         key_value = None
         derived_type = None
@@ -257,9 +259,7 @@ class ValidinClient:
         if type_value is None:
             raise ValueError("indicator_type is required when key is provided as a string.")
 
-        annotate_value = normalize_annotate(annotate)
-        if annotate_value:
-            params["annotate"] = annotate_value
+        self._apply_enrich(params, enrich)
         if categories_include:
             include_list = [
                 category.strip()
@@ -313,7 +313,7 @@ class ValidinClient:
         *,
         key: Optional[str] = None,
         limit: Optional[int] = None,
-        annotate: Optional[Union[bool, str, Iterable[str]]] = None,
+        enrich: bool = False,
     ):
         if indicator is not None and key is not None:
             raise ValueError("Provide indicator or key, but not both.")
@@ -335,10 +335,8 @@ class ValidinClient:
         if not type_value:
             type_value = detect_indicator_type(indicator_value)
 
-        params = {}
-        annotate_value = normalize_annotate(annotate)
-        if annotate_value:
-            params["annotate"] = annotate_value
+        params: Dict[str, Any] = {}
+        self._apply_enrich(params, enrich)
         if limit is not None:
             params["limit"] = int(limit)
 
