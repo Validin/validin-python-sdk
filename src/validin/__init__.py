@@ -15,6 +15,7 @@ from .domain import Domain
 from .ip import ASN, IP, IPv4, IPv6, Location
 from .registration import Registration
 from .registration_record import RegistrationRecord
+from .project import Project, ProjectIndicators
 
 __all__ = [
     "Annotation",
@@ -32,4 +33,6 @@ __all__ = [
     "IPv6",
     "Location",
     "ASN",
+    "Project",
+    "ProjectIndicators",
 ]

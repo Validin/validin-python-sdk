@@ -12,6 +12,7 @@ from .domain import Domain
 from .indicator import Indicator, IndicatorType
 from .ip import IP
 from .lookalike import LookalikeRecord
+from .project import Project, ProjectIndicators
 from .registration_record import RegistrationRecord
 from .response import ValidinResponse
 from .utils import (
@@ -804,3 +805,363 @@ class ValidinClient:
                 return datetime.strptime(value, "%Y-%m-%d %H:%M:%S %Z")
             except ValueError:
                 return None
+
+    # ── Project APIs ────────────────────────────────────────────────────
+
+    def list_projects(self) -> list[Project]:
+        """
+        List all active projects.
+
+        Returns a list of ``Project`` instances.
+        """
+        payload = self._get("api/project/list")
+        projects = []
+        for entry in payload if isinstance(payload, list) else [payload]:
+            if isinstance(entry, Mapping):
+                pid = entry.get("project_id") or entry.get("id") or ""
+                projects.append(
+                    Project(project_id=str(pid), raw=entry, client=self)
+                )
+        return projects
+
+    def get_project(self, project_id: str) -> Project:
+        """
+        Get project information for a specific project.
+
+        If the response contains an ``indicators`` or ``types`` field, they
+        are automatically parsed into typed ``Domain``, ``IP``, and
+        ``Indicator`` objects.
+
+        Args:
+            project_id: Project ID (GUID).
+        """
+        self._validate_project_id(project_id)
+        payload = self._get(f"api/project/{project_id}")
+        pid = project_id
+        if isinstance(payload, Mapping):
+            pid = str(payload.get("project_id") or payload.get("id") or project_id)
+        return Project(project_id=pid, raw=payload, client=self)
+
+    def get_project_indicators(self, project_id: str) -> ProjectIndicators:
+        """
+        Get all indicators for a specific project.
+
+        Returns a ``ProjectIndicators`` instance whose ``domains``, ``ips``,
+        ``hashes``, and ``strings`` fields contain fully-typed SDK objects.
+
+        Args:
+            project_id: Project ID (GUID).
+        """
+        self._validate_project_id(project_id)
+        payload = self._get(f"api/project/{project_id}/indicators")
+        return self._parse_project_indicators(payload)
+
+    def add_project_indicators(
+        self,
+        project_id: str,
+        *,
+        types: Optional[Dict[str, Any]] = None,
+        note: str = "",
+        tags: Optional[Iterable[str]] = None,
+    ):
+        """
+        Add indicators to a project.
+
+        Args:
+            project_id: Project ID (GUID).
+            types: Mapping of indicator type to list of values,
+                   e.g. ``{"dom": ["example.com"], "ip": ["1.2.3.4"],
+                   "hash": [], "raw": []}``.
+            note:  Optional note to attach.
+            tags:  Optional list of tags to apply.
+        """
+        self._validate_project_id(project_id)
+        data: Dict[str, Any] = {
+            "types": types or {"dom": [], "ip": [], "hash": [], "raw": []},
+            "note": note or "",
+            "tags": list(tags) if tags else [],
+        }
+        return self._post(f"api/project/{project_id}/indicators/add", data=data)
+
+    def delete_project_indicators(
+        self,
+        project_id: str,
+        *,
+        types: Optional[Dict[str, Any]] = None,
+    ):
+        """
+        Delete indicator(s) from a project.
+
+        Args:
+            project_id: Project ID (GUID).
+            types: Mapping of indicator type to list of values,
+                   e.g. ``{"dom": ["example.com"], "ip": [], "hash": [], "raw": []}``.
+        """
+        self._validate_project_id(project_id)
+        data: Dict[str, Any] = {
+            "types": types or {"dom": [], "ip": [], "hash": [], "raw": []},
+        }
+        return self._post(f"api/project/{project_id}/indicators/delete", data=data)
+
+    def add_project_indicator_tags(
+        self,
+        project_id: str,
+        *,
+        key: str,
+        indicator_type: str,
+        tags: Iterable[str],
+    ):
+        """
+        Add tags to an indicator in a project.
+
+        Args:
+            project_id: Project ID (GUID).
+            key:  The indicator value (e.g. ``"example.com"``).
+            indicator_type: The indicator type (e.g. ``"dom"``, ``"ip"``).
+            tags: Array of tags that Validin supports.
+        """
+        self._validate_project_id(project_id)
+        data: Dict[str, Any] = {
+            "key": key,
+            "type": indicator_type,
+            "tags": list(tags),
+        }
+        return self._post(f"api/project/{project_id}/indicators/tags/add", data=data)
+
+    def delete_project_indicator_tags(
+        self,
+        project_id: str,
+        *,
+        key: str,
+        indicator_type: str,
+        tags: Iterable[str],
+    ):
+        """
+        Delete tags from an indicator in a project.
+
+        Args:
+            project_id: Project ID (GUID).
+            key:  The indicator value.
+            indicator_type: The indicator type.
+            tags: Array of tags to remove.
+        """
+        self._validate_project_id(project_id)
+        data: Dict[str, Any] = {
+            "key": key,
+            "type": indicator_type,
+            "tags": list(tags),
+        }
+        return self._post(f"api/project/{project_id}/indicators/tags/delete", data=data)
+
+    def add_project_indicator_note(
+        self,
+        project_id: str,
+        *,
+        key: str,
+        indicator_type: str,
+        note: str,
+    ):
+        """
+        Add or update a note on an indicator in a project.
+
+        Args:
+            project_id: Project ID (GUID).
+            key:  The indicator value.
+            indicator_type: The indicator type.
+            note: The note text to set.
+        """
+        self._validate_project_id(project_id)
+        data: Dict[str, Any] = {
+            "key": key,
+            "type": indicator_type,
+            "note": note,
+        }
+        return self._post(f"api/project/{project_id}/indicators/add_note", data=data)
+
+    def get_project_scans(self, project_id: str):
+        """
+        Get all scans for a specific project.
+
+        Args:
+            project_id: Project ID (GUID).
+        """
+        self._validate_project_id(project_id)
+        return self._get(f"api/project/{project_id}/scans")
+
+    def get_project_alert_dates(self, project_id: str):
+        """
+        Find all dates a specific project had alerts.
+
+        Args:
+            project_id: Project ID (GUID).
+        """
+        self._validate_project_id(project_id)
+        return self._get(f"api/project/{project_id}/alerts/dates")
+
+    def get_project_alerts_latest(self, project_id: str):
+        """
+        Get the most recent alert for a project.
+
+        Args:
+            project_id: Project ID (GUID).
+        """
+        self._validate_project_id(project_id)
+        return self._get(f"api/project/{project_id}/alerts/latest")
+
+    def get_project_alerts(self, project_id: str, date: str):
+        """
+        Get alerts from a project for a specific date.
+
+        Args:
+            project_id: Project ID (GUID).
+            date: Alert date in ``YYYY-MM-DD`` format.
+        """
+        self._validate_project_id(project_id)
+        if not date or not date.strip():
+            raise ValueError("date must be a non-empty string in YYYY-MM-DD format")
+        return self._get(f"api/project/{project_id}/alerts/{date.strip()}")
+
+    def get_project_yara_rules(self, project_id: str):
+        """
+        Get all YARA rules in a project.
+
+        Args:
+            project_id: Project ID (GUID).
+        """
+        self._validate_project_id(project_id)
+        return self._get(f"api/project/{project_id}/yara/rules")
+
+    def get_project_yara_rule_matches(
+        self,
+        project_id: str,
+        rule_id: str,
+        *,
+        include_html: bool = False,
+    ):
+        """
+        Get a project's YARA rule matches.
+
+        Args:
+            project_id: Project ID (GUID).
+            rule_id: YARA rule ID.
+            include_html: Whether to include HTML content in results.
+        """
+        self._validate_project_id(project_id)
+        if not rule_id or not str(rule_id).strip():
+            raise ValueError("rule_id must not be empty")
+        params: Dict[str, Any] = {}
+        if include_html:
+            params["include_html"] = True
+        return self._get(
+            f"api/project/{project_id}/yara/rules/{rule_id}/matches",
+            params=params or None,
+        )
+
+    def _parse_project_indicators(
+        self, payload: Any
+    ) -> ProjectIndicators:
+        """
+        Convert a raw project-indicators payload into typed SDK objects.
+
+        The API groups indicators by type key (``dom``, ``ip``, ``hash``,
+        ``raw``).  Each entry can be a plain string or a mapping with at
+        least a ``key`` or ``value`` field.
+        """
+
+        if not isinstance(payload, Mapping):
+            return ProjectIndicators(raw=payload)
+
+        # The indicators may live under a top-level "types" key (mirroring
+        # the add/delete request shape), directly at the top level keyed by
+        # type, or under an "indicators" wrapper.
+        types_data: Mapping[str, Any] = (
+            payload.get("types")
+            or payload.get("indicators")
+            or payload
+        )
+
+        if not isinstance(types_data, Mapping):
+            return ProjectIndicators(raw=payload)
+
+        domains = tuple(
+            self._coerce_project_indicator(entry, "dom")
+            for entry in (types_data.get("dom") or [])
+        )
+        ips = tuple(
+            self._coerce_project_indicator(entry, "ip")
+            for entry in (types_data.get("ip") or [])
+        )
+        hashes = tuple(
+            self._coerce_project_indicator(entry, "hash")
+            for entry in (types_data.get("hash") or [])
+        )
+        strings = tuple(
+            self._coerce_project_indicator(entry, "raw")
+            for entry in (types_data.get("raw") or [])
+        )
+
+        return ProjectIndicators(
+            domains=domains,
+            ips=ips,
+            hashes=hashes,
+            strings=strings,
+            raw=payload,
+        )
+
+    def _coerce_project_indicator(
+        self, entry: Any, type_key: str
+    ) -> Union[Domain, IP, Indicator]:
+        """
+        Convert a single indicator entry from a project response into the
+        appropriate SDK type.
+
+        ``type_key`` is the API-level type bucket (``dom``, ``ip``,
+        ``hash``, ``raw``) that the entry came from.
+
+        Each entry may be:
+          - a plain string (the indicator value)
+          - a mapping with ``key`` or ``value`` plus optional metadata
+        """
+
+        # ── Determine the value string ──────────────────────────────────
+        if isinstance(entry, str):
+            value = entry.strip()
+            extra: Mapping[str, Any] = {}
+        elif isinstance(entry, Mapping):
+            value = str(
+                entry.get("key") or entry.get("value") or ""
+            ).strip()
+            extra = entry
+        else:
+            value = str(entry).strip()
+            extra = {}
+
+        if not value:
+            # Fallback: return a generic Indicator so we never drop entries
+            return Indicator(
+                value=str(entry) or "<empty>",
+                type=IndicatorType.STRING,
+                client=self,
+            )
+
+        # ── Map the API type key to an SDK class ────────────────────────
+        _TYPE_KEY_MAP = {
+            "dom": IndicatorType.DOMAIN,
+            "ip": IndicatorType.IP,
+            "hash": IndicatorType.HASH,
+            "raw": IndicatorType.STRING,
+        }
+        indicator_type = _TYPE_KEY_MAP.get(type_key, IndicatorType.STRING)
+
+        if indicator_type == IndicatorType.DOMAIN:
+            return Domain(value=value, client=self)
+        if indicator_type == IndicatorType.IP:
+            return IP(value=value, client=self)
+
+        # HASH or STRING (raw)
+        return Indicator(value=value, type=indicator_type, client=self)
+
+    @staticmethod
+    def _validate_project_id(project_id: str) -> None:
+        if not project_id or not str(project_id).strip():
+            raise ValueError("project_id must be a non-empty UUID string")
