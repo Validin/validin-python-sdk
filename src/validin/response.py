@@ -1,15 +1,22 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from ipaddress import ip_address, IPv4Address, IPv6Address
-from typing import Any, Iterable, Mapping, Optional, Tuple, TYPE_CHECKING
+from typing import Any, Iterable, Mapping, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from .annotation import Annotation
+from .certificate import Certificate
+from .certificate_record import CertificateRecord
+from .crawl import Crawl
+from .crawl_record import CrawlRecord
 from .dns_record import DNSRecord
 from .domain import Domain
 from .indicator import Indicator, IndicatorType
 from .ip import ASN, IP, IPv4, IPv6, Location
+from .registration import Registration
+from .registration_record import RegistrationRecord
 
 if TYPE_CHECKING:
     from .client import ValidinClient
@@ -94,6 +101,45 @@ class ValidinResponse:
     def get(self, record_type: str) -> Tuple[Any, ...]:
         return self.records.get(record_type, ())
 
+    def to_dataframe(self, include_headers: bool = False):
+        """
+        Flatten the response records into a table-like structure that can be
+        directly passed to pandas.DataFrame or csv writers.
+        """
+
+        headers: Sequence[str] = (
+            "query_key",
+            "query_type",
+            "record_type",
+            "category",
+            "key_value",
+            "key_type",
+            "value",
+            "value_type",
+            "value_details",
+            "first_seen",
+            "last_seen",
+        )
+
+        query_type = self.query_opts.get("type")
+        if isinstance(query_type, IndicatorType):
+            query_type = query_type.value
+
+        rows = []
+        for record_type, entries in self.records.items():
+            for record in entries:
+                rows.append(
+                    self._record_to_row(
+                        record_type=record_type,
+                        record=record,
+                        query_type=query_type,
+                    )
+                )
+
+        if include_headers:
+            return list(headers), rows
+        return rows
+
     def to_dict(self) -> Mapping[str, Any]:
         return {
             "query_key": self.query_key,
@@ -152,6 +198,58 @@ class ValidinResponse:
             intel=key_intel,
             client=client,
         )
+
+        if isinstance(record_class, type):
+            if issubclass(record_class, CertificateRecord):
+                certificate_value = None
+                if isinstance(value_value, Mapping):
+                    certificate_value = Certificate.from_payload(
+                        value_value,
+                        client=client,
+                    )
+                first_seen = ValidinResponse._parse_timestamp(item.get("first_seen"))
+                last_seen = ValidinResponse._parse_timestamp(item.get("last_seen"))
+                category = item.get("category") or record_type
+                return record_class(
+                    category=category,
+                    key=key,
+                    value=certificate_value,
+                    first_seen=first_seen,
+                    last_seen=last_seen,
+                )
+            if issubclass(record_class, CrawlRecord):
+                crawl_value = None
+                if isinstance(value_value, Mapping):
+                    crawl_value = Crawl.from_payload(value_value, client=client)
+                first_seen = ValidinResponse._parse_timestamp(item.get("first_seen"))
+                last_seen = ValidinResponse._parse_timestamp(item.get("last_seen"))
+                category = item.get("category") or record_type
+                return record_class(
+                    category=category,
+                    key=key,
+                    value=crawl_value,
+                    first_seen=first_seen,
+                    last_seen=last_seen,
+                )
+            if issubclass(record_class, RegistrationRecord):
+                registration_payload = value_value if isinstance(value_value, Mapping) else item
+                registration_value = None
+                if isinstance(registration_payload, Mapping):
+                    registration_value = Registration.from_payload(
+                        registration_payload,
+                        client=client,
+                    )
+                first_seen = ValidinResponse._parse_timestamp(item.get("first_seen"))
+                last_seen = ValidinResponse._parse_timestamp(item.get("last_seen"))
+                category = item.get("category") or record_type
+                return record_class(
+                    category=category,
+                    key=key,
+                    value=registration_value,
+                    first_seen=first_seen,
+                    last_seen=last_seen,
+                )
+
         value = ValidinResponse._build_indicator(
             value=value_value,
             type_hint=ValidinResponse._normalize_indicator_type(item.get("value_type")),
@@ -169,6 +267,68 @@ class ValidinResponse:
             first_seen=first_seen,
             last_seen=last_seen,
         )
+
+    def _record_to_row(
+        self,
+        *,
+        record_type: str,
+        record: Any,
+        query_type: Optional[str],
+    ) -> Mapping[str, Any]:
+        key_value, key_type = self._flatten_indicator(getattr(record, "key", None))
+        (
+            value_value,
+            value_type,
+            value_details,
+        ) = self._flatten_value(getattr(record, "value", None))
+
+        def _dt(value: Optional[datetime]) -> Optional[str]:
+            return value.isoformat() if isinstance(value, datetime) else None
+
+        return {
+            "query_key": self.query_key,
+            "query_type": query_type,
+            "record_type": record_type,
+            "category": getattr(record, "category", record_type),
+            "key_value": key_value,
+            "key_type": key_type,
+            "value": value_value,
+            "value_type": value_type,
+            "value_details": value_details,
+            "first_seen": _dt(getattr(record, "first_seen", None)),
+            "last_seen": _dt(getattr(record, "last_seen", None)),
+        }
+
+    @staticmethod
+    def _flatten_indicator(indicator: Optional[Indicator]):
+        if isinstance(indicator, Indicator):
+            indicator_type = indicator.type.value if isinstance(indicator.type, IndicatorType) else str(indicator.type)
+            return indicator.value, indicator_type
+        if indicator is None:
+            return None, None
+        return str(indicator), None
+
+    @staticmethod
+    def _flatten_value(value: Any):
+        if isinstance(value, Indicator):
+            indicator_type = value.type.value if isinstance(value.type, IndicatorType) else str(value.type)
+            return value.value, indicator_type, None
+        if hasattr(value, "to_dict"):
+            serialized = value.to_dict()
+            try:
+                details = json.dumps(serialized)
+            except TypeError:
+                details = str(serialized)
+            return None, value.__class__.__name__, details
+        if isinstance(value, Mapping):
+            try:
+                details = json.dumps(value)
+            except TypeError:
+                details = str(dict(value))
+            return None, "mapping", details
+        if value is None:
+            return None, None, None
+        return value, type(value).__name__, None
 
     @staticmethod
     def _build_indicator(

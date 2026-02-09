@@ -6,14 +6,24 @@ __version__ = "0.1.0"
 __author__ = "Sreekar Madabushi"
 
 from .annotation import Annotation
+from .certificate import Certificate
+from .certificate_record import CertificateRecord
 from .crawl import Crawl
+from .crawl_record import CrawlRecord
 from .indicator import Indicator, IndicatorType
 from .domain import Domain
 from .ip import ASN, IP, IPv4, IPv6, Location
+from .registration import Registration
+from .registration_record import RegistrationRecord
 
 __all__ = [
     "Annotation",
+    "Certificate",
+    "CertificateRecord",
     "Crawl",
+    "CrawlRecord",
+    "Registration",
+    "RegistrationRecord",
     "Indicator",
     "IndicatorType",
     "Domain",

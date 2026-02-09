@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import base64
+import binascii
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Iterable, Mapping, Optional, Tuple, TYPE_CHECKING
+from typing import Any, Iterable, Mapping, Optional, Tuple, TYPE_CHECKING, Union
 from urllib.parse import urlsplit
 
 from .certificate import Certificate
@@ -75,6 +77,33 @@ def _extract_host_candidate(value: Any) -> str:
         host = host.split(":", 1)[0]
 
     return host.strip()
+
+
+def _decode_banner_value(payload: Mapping[str, Any]) -> Optional[Union[str, bytes]]:
+    banner_value = _coerce_str(payload.get("banner"))
+    if banner_value:
+        return banner_value
+
+    encoded_value = payload.get("banner-b64")
+    if encoded_value in (None, "",):
+        return None
+
+    if isinstance(encoded_value, str):
+        try:
+            raw_bytes = encoded_value.encode("ascii")
+        except UnicodeEncodeError:
+            return None
+    elif isinstance(encoded_value, (bytes, bytearray)):
+        raw_bytes = bytes(encoded_value)
+    else:
+        return None
+
+    try:
+        decoded = base64.b64decode(raw_bytes, validate=True)
+    except (ValueError, binascii.Error):
+        return None
+
+    return decoded
 
 
 def _coerce_indicator(
@@ -240,7 +269,7 @@ class Crawl:
     port: Optional[int] = None
     type: Optional[int] = None
     time: Optional[datetime] = None
-    banner: Optional[str] = None
+    banner: Optional[Union[str, bytes]] = None
     title: Optional[str] = None
     meta: Tuple[MetaTag, ...] = field(default_factory=tuple)
     length: Optional[int] = None
@@ -256,7 +285,6 @@ class Crawl:
     response_line: Optional[str] = None
     banner_full: Tuple[str, ...] = field(default_factory=tuple)
     certificate: Optional[Certificate] = None
-    raw: Optional[Mapping[str, Any]] = None
     client: Optional["ValidinClient"] = None
 
     @classmethod
@@ -282,11 +310,9 @@ class Crawl:
         if not external_links:
             external_links = None
 
-        certificate = (
-            Certificate.from_payload(payload, client=client)
-            if _has_certificate_info(payload)
-            else None
-        )
+        certificate = None
+        if _has_certificate_info(payload):
+            certificate = Certificate.from_host_response_payload(payload, client=client)
 
         return cls(
             host=host_indicator,
@@ -295,7 +321,7 @@ class Crawl:
             port=_coerce_int(payload.get("port")),
             type=_coerce_int(payload.get("type")),
             time=_parse_timestamp(payload.get("time")),
-            banner=_coerce_str(payload.get("banner")),
+            banner=_decode_banner_value(payload),
             title=_coerce_str(payload.get("title")),
             meta=meta_entries,
             length=_coerce_int(payload.get("length")),
@@ -311,7 +337,6 @@ class Crawl:
             response_line=_coerce_str(payload.get("response_line")),
             banner_full=tuple(_coerce_str(line) for line in (payload.get("banner_full") or []) if _coerce_str(line)),
             certificate=certificate,
-            raw=dict(payload),
             client=client,
         )
 
@@ -340,3 +365,43 @@ class Crawl:
             "banner_full": list(self.banner_full),
             "certificate": self.certificate.to_dict() if self.certificate else None,
         }
+
+    def _fetch_content(
+        self,
+        indicator: Optional[Indicator],
+        *,
+        content_type: str,
+    ) -> Optional[bytes]:
+        if indicator is None:
+            raise ValueError(f"{content_type} hash is required to fetch {content_type} content")
+        if self.client is None:
+            raise ValueError("Crawl is not associated with a ValidinClient instance")
+
+        payload = self.client.get_full_content(indicator, type=content_type)
+        if not isinstance(payload, Mapping):
+            return None
+        result = payload.get("result")
+        if result is None:
+            return None
+        if isinstance(result, (bytes, bytearray)):
+            return bytes(result)
+        if isinstance(result, str):
+            try:
+                return base64.b64decode(result)
+            except (ValueError, binascii.Error):
+                raise ValueError(f"Received invalid base64 response for {content_type} content")
+        raise TypeError(f"Unexpected payload format for {content_type} content")
+
+    def favicon(self) -> Optional[bytes]:
+        """
+        Retrieve the favicon bytes associated with this crawl.
+        """
+
+        return self._fetch_content(self.favicon_hash, content_type="favicon")
+
+    def html(self) -> Optional[bytes]:
+        """
+        Retrieve the HTML body associated with this crawl.
+        """
+
+        return self._fetch_content(self.body_hash, content_type="html")

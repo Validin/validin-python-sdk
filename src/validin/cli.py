@@ -5,7 +5,13 @@ import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
+from textwrap import dedent
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
+
+try:
+    from importlib import metadata as importlib_metadata
+except ImportError:  # Python <3.8
+    importlib_metadata = None  # type: ignore
 
 import requests
 
@@ -22,7 +28,31 @@ CONFIG_DEFAULTS = {
     "api_key": None,
     "time_format": "iso8601",
 }
+_VERSION_PACKAGE_NAMES = ("validin-python", "validin")
 _JSON_KEY_PATTERN = re.compile(r'(^\s*)"([^"\\]*(?:\\.[^"\\]*)*)":', re.MULTILINE)
+
+SEARCH_DESCRIPTION = dedent(
+    """\
+    Query Validin data sets.
+
+    Data sources and primary options:
+      dns         indicator (domain/IP/hash/string)
+                  --indicator-type, --limit, --lookback, --first-seen, --last-seen,
+                  --exclude-nx, --categories, --enrich, -L/--list, -H/--human_readable
+      extra       indicator (domain/IP/string)
+                  --indicator-type, --limit, --lookback, --first-seen, --last-seen,
+                  --exclude-nx, --categories, --enrich, -L/--list, -H/--human_readable
+      ptr         indicator (domain/IP)
+                  --indicator-type, --limit, --enrich
+      subdomains  domain indicator
+                  --limit, --enrich, -L/--list, -H/--human_readable
+      lookalikes  domain or regex target
+                  --limit, --lookback, --depth, --similarity,
+                  -L/--list, -H/--human_readable
+
+    Run `validin search <data-source> --help` for detailed arguments.
+    """
+)
 
 
 class _Ansi:
@@ -120,20 +150,18 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Validin API key",
     )
-    parser.add_argument(
-        "-H",
-        "--human",
-        action="store_true",
-        help="Render human-readable output when supported",
-    )
-
     subparsers = parser.add_subparsers(
         title="Commands",
         dest="command",
         metavar="COMMAND",
     )
 
-    search_parser = subparsers.add_parser("search", help="Query Validin data sets")
+    search_parser = subparsers.add_parser(
+        "search",
+        help="Query Validin data sets",
+        description=SEARCH_DESCRIPTION,
+        formatter_class=argparse.RawTextHelpFormatter,
+    )
     search_subparsers = search_parser.add_subparsers(dest="resource", required=True)
 
     dns_parser = search_subparsers.add_parser(
@@ -182,11 +210,84 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Annotate results with threat intelligence metadata",
     )
     dns_parser.add_argument(
+        "-L",
         "--list",
         action="store_true",
-        help="List values instead of returning JSON (incompatible with --enrich or -H)",
+        help="List values instead of returning JSON (incompatible with --enrich or -H/--human_readable)",
+    )
+    dns_parser.add_argument(
+        "-H",
+        "--human_readable",
+        dest="human",
+        action="store_true",
+        help="Render human-readable output for DNS results",
     )
     dns_parser.set_defaults(handler=_handle_dns_search, requires_client=True)
+
+    extra_parser = search_subparsers.add_parser(
+        "extra",
+        help="Query extended DNS history for an indicator",
+    )
+    extra_parser.add_argument(
+        "indicator",
+        help="Indicator value (domain, IP, or string)",
+    )
+    extra_parser.add_argument(
+        "--indicator-type",
+        choices=["domain", "ip", "hash", "string"],
+        help="Override the detected indicator type",
+    )
+    extra_parser.add_argument(
+        "--limit",
+        type=int,
+        help="Limit number of records returned",
+    )
+    extra_parser.add_argument(
+        "--lookback",
+        type=int,
+        help="Restrict the lookback window to N days",
+    )
+    extra_parser.add_argument(
+        "--first-seen",
+        help="Only include records observed after this timestamp",
+    )
+    extra_parser.add_argument(
+        "--last-seen",
+        help="Only include records observed before this timestamp",
+    )
+    extra_parser.add_argument(
+        "--exclude-nx",
+        action="store_true",
+        help="Exclude NXDOMAIN records",
+    )
+    extra_parser.add_argument(
+        "--categories",
+        help="Comma-separated DNS categories to include (e.g., TXT,MX,SRV)",
+    )
+    extra_parser.add_argument(
+        "--enrich",
+        action="store_true",
+        help="Annotate results with threat intelligence metadata",
+    )
+    extra_parser.add_argument(
+        "-L",
+        "--list",
+        action="store_true",
+        help="List values instead of returning JSON (incompatible with --enrich or -H/--human_readable)",
+    )
+    extra_parser.add_argument(
+        "-H",
+        "--human_readable",
+        dest="human",
+        action="store_true",
+        help="Render human-readable output for extended DNS results",
+    )
+    extra_parser.set_defaults(handler=_handle_extra_search, requires_client=True)
+
+    ptr_parser = search_subparsers.add_parser(
+        "ptr",
+        help="Find PTR records for a domain or IP address",
+    )
 
     subs_parser = search_subparsers.add_parser(
         "subdomains",
@@ -204,17 +305,40 @@ def _build_parser() -> argparse.ArgumentParser:
     subs_parser.add_argument(
         "--enrich",
         action="store_true",
-        help="Include intel annotations (incompatible with --list)",
+        help="Include intel annotations (incompatible with -L/--list)",
     )
     subs_parser.add_argument(
+        "-L",
         "--list",
         action="store_true",
         help="Only print subdomain values (one per line)",
+    )
+    subs_parser.add_argument(
+        "-H",
+        "--human_readable",
+        dest="human",
+        action="store_true",
+        help="Render subdomain results in human-readable form",
     )
     subs_parser.set_defaults(handler=_handle_subdomain_search, requires_client=True)
     lookalikes_parser = subparsers.add_parser(
         "lookalikes",
         help="Retrieve lookalike domains",
+        description=dedent(
+            """\
+            Retrieve lookalike domains.
+
+            Arguments:
+              target                  Domain or regex to match
+              --limit                 Maximum records (1-250)
+              --lookback              Days to look back (1-90)
+              --depth                 labels|subdomains|fqdns
+              --similarity            Minimum similarity (1-4, domain-only)
+              -L/--list               Print only values
+              -H/--human_readable     Render human-readable output
+            """
+        ),
+        formatter_class=argparse.RawTextHelpFormatter,
     )
     lookalikes_parser.add_argument(
         "target",
@@ -240,9 +364,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Minimum similarity score",
     )
     lookalikes_parser.add_argument(
+        "-L",
         "--list",
         action="store_true",
         help="Only print domain values (one per line)",
+    )
+    lookalikes_parser.add_argument(
+        "-H",
+        "--human_readable",
+        dest="human",
+        action="store_true",
+        help="Render lookalike results in human-readable form",
     )
     lookalikes_parser.set_defaults(handler=_handle_lookalikes_search, requires_client=True)
 
@@ -283,15 +415,43 @@ def _build_parser() -> argparse.ArgumentParser:
     ping_parser = subparsers.add_parser("ping", help="Ping the Validin API")
     ping_parser.set_defaults(handler=_handle_ping, requires_client=True)
 
+    usage_parent = argparse.ArgumentParser(add_help=False)
+    usage_parent.add_argument(
+        "-H",
+        "--human_readable",
+        dest="human",
+        action="store_true",
+        help="Render usage profile in human-readable form",
+    )
     usage_parser = subparsers.add_parser(
         "profile-usage",
         help="View Validin daily usage profile",
+        parents=[usage_parent],
+        formatter_class=argparse.RawTextHelpFormatter,
     )
     usage_parser.set_defaults(handler=_handle_profile_usage, requires_client=True)
+    usage_alias = subparsers.add_parser(
+        "usage",
+        help="Alias for profile-usage",
+        parents=[usage_parent],
+        formatter_class=argparse.RawTextHelpFormatter,
+    )
+    usage_alias.set_defaults(handler=_handle_profile_usage, requires_client=True)
 
     enrich_parser = subparsers.add_parser(
         "enrich",
         help="Fetch reputation details for a domain or IP",
+        description=dedent(
+            """\
+            Fetch Validin reputation for a domain or IP.
+
+            Arguments:
+              indicator               Domain or IP to enrich
+              --indicator-type        Force indicator interpretation (domain or ip)
+              -H/--human_readable     Render a human-formatted summary
+            """
+        ),
+        formatter_class=argparse.RawTextHelpFormatter,
     )
     enrich_parser.add_argument(
         "indicator",
@@ -302,14 +462,30 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["domain", "ip"],
         help="Force indicator type",
     )
+    enrich_parser.add_argument(
+        "-H",
+        "--human_readable",
+        dest="human",
+        action="store_true",
+        help="Render enrichment output in human-readable form",
+    )
     enrich_parser.set_defaults(handler=_handle_enrich, requires_client=True)
+
+    version_parser = subparsers.add_parser(
+        "version",
+        help="Show installed Validin package version",
+    )
+    version_parser.set_defaults(
+        handler=_handle_version,
+        requires_client=False,
+    )
 
     return parser
 
 
 def _handle_dns_search(args) -> ValidinResponse:
     if args.list and (args.enrich or getattr(args, "human", False)):
-        raise SystemExit("--list is incompatible with --enrich or -H for DNS search")
+        raise SystemExit("-L/--list is incompatible with --enrich or -H/--human_readable for DNS search")
 
     params: Dict[str, Any] = {}
     if args.indicator_type:
@@ -344,15 +520,52 @@ def _handle_dns_search(args) -> ValidinResponse:
     return response
 
 
+def _handle_extra_search(args) -> ValidinResponse:
+    if args.list and (args.enrich or getattr(args, "human", False)):
+        raise SystemExit("-L/--list is incompatible with --enrich or -H/--human_readable for extra search")
+
+    params: Dict[str, Any] = {}
+    if args.indicator_type:
+        params["indicator_type"] = args.indicator_type
+    if args.limit is not None:
+        params["limit"] = args.limit
+    if args.lookback is not None:
+        params["lookback"] = args.lookback
+    if args.first_seen:
+        params["first_seen"] = args.first_seen
+    if args.last_seen:
+        params["last_seen"] = args.last_seen
+    if args.exclude_nx:
+        params["exclude_nx"] = True
+    if args.categories:
+        params["categories_include"] = [
+            category.strip()
+            for category in args.categories.split(",")
+            if category.strip()
+        ]
+    if args.enrich:
+        params["enrich"] = True
+
+    response = args.client.get_extra_history(
+        indicator=args.indicator,
+        **params,
+    )
+    if args.list:
+        _print_list_response(response)
+        args.list_output_rendered = True
+        return None
+    return response
+
+
 def _handle_ping(args):
     return args.client.ping()
 
 
 def _handle_subdomain_search(args):
     if args.list and args.enrich:
-        raise SystemExit("--list is incompatible with --enrich for subdomain search")
+        raise SystemExit("-L/--list is incompatible with --enrich for subdomain search")
     if args.list and getattr(args, "human", False):
-        raise SystemExit("--list cannot be used with -H/--human output")
+        raise SystemExit("-L/--list cannot be used with -H/--human_readable output")
 
     response = args.client.get_subdomains(
         args.domain,
@@ -372,7 +585,7 @@ def _handle_subdomain_search(args):
 
 def _handle_lookalikes_search(args):
     if args.list and getattr(args, "human", False):
-        raise SystemExit("--list cannot be used with -H/--human output")
+        raise SystemExit("-L/--list cannot be used with -H/--human_readable output")
 
     response = args.client.get_lookalikes(
         args.target,
@@ -436,6 +649,35 @@ def _handle_setup_view(args) -> Dict[str, Any]:
     }
 
 
+def _resolve_installed_version() -> tuple[str, str]:
+    if importlib_metadata:
+        package_error = getattr(importlib_metadata, "PackageNotFoundError", Exception)
+        for candidate in _VERSION_PACKAGE_NAMES:
+            try:
+                return candidate, importlib_metadata.version(candidate)
+            except package_error:
+                continue
+            except Exception:
+                continue
+    try:
+        from . import __version__ as fallback_version
+    except Exception:
+        fallback_version = "unknown"
+    return "validin", fallback_version
+
+
+def _handle_version(args) -> Dict[str, str]:
+    package_name, version = _resolve_installed_version()
+    display_name = "validin"
+    print(f"{display_name} {version}")
+    args.list_output_rendered = True
+    return {
+        "package": display_name,
+        "distribution": package_name,
+        "version": version,
+    }
+
+
 
 
 def _emit_response(response: Any, *, args) -> None:
@@ -468,7 +710,7 @@ def _emit_response(response: Any, *, args) -> None:
             time_format=time_format,
         )
         return
-    if human and command == "search" and getattr(args, "resource", None) == "dns":
+    if human and command == "search" and getattr(args, "resource", None) in {"dns", "extra"}:
         _print_human_dns(response, color_enabled=color_enabled)
         return
 
@@ -720,15 +962,17 @@ def _format_human_timestamp(value: Any, time_format: str) -> str:
 
 def _print_list_response(response: Any, record_type: Optional[str] = None) -> None:
     if isinstance(response, ValidinResponse):
-        types_to_print = (record_type,) if record_type else response.record_types()
-        printed = False
-        for record in response.iter_records(*types_to_print):
-            value = getattr(record, "value", None)
-            if value:
-                print(value)
-                printed = True
-        if not printed:
-            print("")
+        values = response.records
+        if isinstance(values, Mapping):
+            types_to_print = (record_type,) if record_type else response.record_types()
+            printed = False
+            for record in response.iter_records(*types_to_print):
+                value = getattr(record, "value", None) or getattr(record, "key", None)
+                if value:
+                    print(value)
+                    printed = True
+            if not printed:
+                print("")
         return
     if isinstance(response, Mapping):
         values = response.get("records")
@@ -1043,12 +1287,7 @@ def _print_human_subdomains(response: Any, *, color_enabled: bool) -> None:
         print(color("----\n* Limited Results: {}".format(response.records_returned), _Ansi.RED, _Ansi.BOLD))
 
 
-def _print_human_lookalikes(response: Any, *, color_enabled: bool) -> None:
-    if not isinstance(response, ValidinResponse):
-        payload = response.to_dict() if hasattr(response, "to_dict") else response
-        print(_format_json_output(payload, color_enabled=color_enabled, time_format="iso8601"))
-        return
-
+def _print_human_lookalikes(response: ValidinResponse, *, color_enabled: bool) -> None:
     color = lambda text, *styles: _stylize(text, color_enabled, *styles)
     title = f"Lookalikes for {response.query_key}"
     print(color(title, _Ansi.BOLD, _Ansi.CYAN))
@@ -1056,17 +1295,17 @@ def _print_human_lookalikes(response: Any, *, color_enabled: bool) -> None:
 
     count = 0
     for record in response.iter_records():
-        value = getattr(record, "value", None)
-        if not value:
+        key = record.key
+        if not key:
             continue
         count += 1
         similarity = getattr(record, "similarity", None)
-        line = f"  {count:>3}. {value}"
+        line = f"  {count:>3}. {key}"
         if similarity is not None:
             line += f" (similarity: {similarity})"
-        annotations = getattr(record, "annotations", None) or []
+        annotations = key.annotations or []
         tags = [ann.risk_category or ann.category for ann in annotations if (ann.risk_category or ann.category)]
-        if tags:
+        if tags and len(tags) > 0:
             line += f" [{', '.join(tags)}]"
         print(line)
 

@@ -6,10 +6,13 @@ from typing import Any, Dict, Iterable, Mapping, Optional, Pattern, Union
 
 import requests
 
+from .certificate_record import CertificateRecord
+from .crawl_record import CrawlRecord
 from .domain import Domain
 from .indicator import Indicator, IndicatorType
 from .ip import IP
 from .lookalike import LookalikeRecord
+from .registration_record import RegistrationRecord
 from .response import ValidinResponse
 from .utils import (
     detect_indicator_type,
@@ -200,7 +203,7 @@ class ValidinClient:
 
         path = f"api/axon/domain/subdomains/{indicator.value}"
         payload = self._get(path, params=params or None)
-        return ValidinResponse.from_payload(payload, record_class=Domain, client=self)
+        return ValidinResponse.from_payload(payload, client=self)
 
     def get_dns_history(
         self,
@@ -307,6 +310,74 @@ class ValidinClient:
         payload = self._get(path, params=params)
         return ValidinResponse.from_payload(payload, client=self)
 
+    def get_host_responses(
+        self,
+        indicator: Optional[Union[Indicator, str]] = None,
+        *,
+        key: Optional[str] = None,
+        indicator_type: Optional[Union[str, IndicatorType]] = None,
+        limit: Optional[int] = None,
+        lookback: Optional[int] = None,
+        enrich: bool = False,
+    ):
+        """
+        Retrieve historic crawl responses for a domain, IP, hash, or arbitrary string.
+        """
+
+        if indicator is not None and key is not None:
+            raise ValueError("Provide indicator or key, but not both.")
+        if indicator is None and key is None:
+            raise ValueError("An indicator or key is required.")
+
+        key_value: Optional[str] = None
+        derived_type: Optional[str] = None
+        if indicator is not None:
+            if isinstance(indicator, Indicator):
+                key_value = indicator.value
+                derived_type = indicator.type.value
+                if indicator.client is None:
+                    indicator.client = self
+            else:
+                key_value = str(indicator).strip()
+        else:
+            key_value = str(key).strip() if key is not None else None
+
+        if not key_value:
+            raise ValueError("Indicator value must not be empty")
+
+        normalized_type = normalize_indicator_type(indicator_type)
+        type_value = normalized_type or derived_type
+        if type_value is None:
+            type_value = detect_indicator_type(key_value)
+
+        params: Dict[str, Any] = {}
+        if limit is not None:
+            params["limit"] = int(limit)
+        if lookback is not None:
+            params["lookback"] = int(lookback)
+
+        self._apply_enrich(params, enrich)
+        params = {k: v for k, v in params.items() if v is not None}
+
+        if type_value == IndicatorType.DOMAIN.value:
+            path = f"api/axon/domain/crawl/history/{key_value}"
+        elif type_value == IndicatorType.IP.value:
+            path = f"api/axon/ip/crawl/history/{key_value}"
+        elif type_value == IndicatorType.HASH.value:
+            path = f"api/axon/hash/crawl/history/{key_value}"
+        elif type_value == IndicatorType.STRING.value:
+            path = "api/axon/string/crawl/history"
+            params["string"] = key_value
+        else:
+            raise ValueError("Host responses are supported only for domain, IP, hash, or string indicators")
+
+        payload = self._get(path, params=params or None)
+        return ValidinResponse.from_payload(
+            payload,
+            record_class=CrawlRecord,
+            client=self,
+        )
+
     def get_ptr_history(
         self,
         indicator: Optional[Union[Indicator, str]] = None,
@@ -351,12 +422,101 @@ class ValidinClient:
         payload = self._get(path, params=params or None)
         return ValidinResponse.from_payload(payload, client=self)
 
+    def advanced_query(
+        self,
+        query_string: str,
+        *,
+        include_fields: Optional[Union[str, Iterable[str]]] = None,
+        enrich: bool = False,
+    ):
+        """
+        Run an advanced indicator query via the Validin API.
+
+        Args:
+            query_string: URL-encoded query to execute (required).
+            include_fields: Additional value fields to include in the response.
+            enrich: When True, request Validin intel annotations.
+        """
+
+        query_value = str(query_string).strip() if query_string is not None else ""
+        if not query_value:
+            raise ValueError("query_string must be a non-empty string")
+
+        params: Dict[str, Any] = {"query_string": query_value}
+
+        if include_fields:
+            if isinstance(include_fields, str):
+                fields = include_fields.split(",")
+            else:
+                fields = list(include_fields)
+            normalized = [
+                str(field).strip()
+                for field in fields
+                if field not in (None, "",) and str(field).strip()
+            ]
+            if normalized:
+                params["include_fields"] = ",".join(normalized)
+
+        self._apply_enrich(params, enrich)
+        payload = self._get("api/axon/advanced/query", params=params)
+        return ValidinResponse.from_payload(payload, client=self)
+
+    def get_certificates(
+        self,
+        domain: Union[str, Domain],
+        *,
+        wildcard: bool = False,
+        first_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        last_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        limit: Optional[int] = None,
+    ):
+        """Retrieve historic CT certificates that include the specified domain."""
+
+        if isinstance(domain, Domain):
+            indicator = domain
+        elif isinstance(domain, str):
+            indicator = Domain(value=domain.strip(), client=self)
+        else:
+            raise TypeError("domain must be a Domain instance or string")
+
+        if not indicator.value:
+            raise ValueError("domain value must not be empty")
+        if indicator.client is None:
+            indicator.client = self
+
+        params: Dict[str, Any] = {}
+        if wildcard is not None:
+            params["wildcard"] = bool(wildcard)
+
+        first_value = normalize_timestamp(first_seen)
+        if first_value:
+            params["first_seen"] = first_value
+
+        last_value = normalize_timestamp(last_seen)
+        if last_value:
+            params["last_seen"] = last_value
+
+        if limit is not None:
+            params["limit"] = int(limit)
+
+        params = {k: v for k, v in params.items() if v is not None}
+        path = f"api/axon/domain/certificates/{indicator.value}"
+        payload = self._get(path, params=params or None)
+        return ValidinResponse.from_payload(payload, record_class=CertificateRecord, client=self)
+
     def get_extra_history(
         self,
         indicator: Optional[Union[Indicator, str]] = None,
         *,
         key: Optional[str] = None,
         indicator_type: Optional[Union[str, IndicatorType]] = None,
+        first_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        last_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        limit: Optional[int] = None,
+        lookback: Optional[int] = None,
+        enrich: bool = False,
+        categories_include: Optional[Iterable[str]] = None,
+        exclude_nx: bool = False,
     ):
         """
         Retrieve extended DNS history for a domain, IP, or string indicator.
@@ -374,20 +534,44 @@ class ValidinClient:
                 key_value = indicator.value
                 derived_type = indicator.type.value
             else:
-                key_value = str(indicator)
+                key_value = str(indicator).strip()
         else:
-            key_value = str(key)
+            key_value = str(key).strip() if key is not None else None
 
-        if key_value is None or not str(key_value).strip():
+        if not key_value:
             raise ValueError("indicator/key must not be empty.")
-        key_value = str(key_value).strip()
 
         normalized_type = normalize_indicator_type(indicator_type)
         type_value = normalized_type or derived_type
         if type_value is None:
             type_value = detect_indicator_type(key_value)
 
-        params: dict[str, Any] = {}
+        params: Dict[str, Any] = {}
+        self._apply_enrich(params, enrich)
+        if categories_include:
+            include_list = [
+                category.strip()
+                for category in categories_include
+                if isinstance(category, str) and category.strip()
+            ]
+            if include_list:
+                params["categories_include"] = ",".join(sorted(include_list))
+
+        if limit is not None:
+            params["limit"] = int(limit)
+
+        if lookback is not None:
+            params["lookback"] = int(lookback)
+        else:
+            first_value = normalize_timestamp(first_seen)
+            last_value = normalize_timestamp(last_seen)
+            if first_value:
+                params["first_seen"] = first_value
+            if last_value:
+                params["last_seen"] = last_value
+
+        params["exclude_nx"] = bool(exclude_nx)
+
         if type_value == IndicatorType.DOMAIN.value:
             path = f"api/axon/domain/dns/extra/{key_value}"
         elif type_value == IndicatorType.IP.value:
@@ -400,8 +584,82 @@ class ValidinClient:
                 "get_extra_history supports only domain, ip, or string indicators"
             )
 
+        params = {k: v for k, v in params.items() if v is not None}
         payload = self._get(path, params=params or None)
         return ValidinResponse.from_payload(payload, client=self)
+
+    def get_registration_history(
+        self,
+        indicator: Optional[Union[Indicator, str]] = None,
+        *,
+        key: Optional[str] = None,
+        indicator_type: Optional[Union[str, IndicatorType]] = None,
+        limit: Optional[int] = None,
+        wildcard: Optional[bool] = None,
+        categories_include: Optional[Iterable[str]] = None,
+        enrich: bool = False,
+    ):
+        """
+        Retrieve historic WHOIS/RDAP registration snapshots for a domain or string indicator.
+        """
+
+        if indicator is not None and key is not None:
+            raise ValueError("Provide indicator or key, but not both.")
+        if indicator is None and key is None:
+            raise ValueError("An indicator or key is required.")
+
+        key_value: Optional[str] = None
+        derived_type: Optional[str] = None
+        if indicator is not None:
+            if isinstance(indicator, Indicator):
+                key_value = indicator.value
+                derived_type = indicator.type.value
+            else:
+                key_value = str(indicator).strip()
+        else:
+            key_value = str(key).strip() if key is not None else None
+
+        if not key_value:
+            raise ValueError("indicator/key must not be empty.")
+
+        type_value = normalize_indicator_type(indicator_type) if indicator_type else None
+        if type_value is None and derived_type:
+            type_value = derived_type
+        if type_value is None:
+            type_value = detect_indicator_type(key_value)
+
+        params: Dict[str, Any] = {}
+        self._apply_enrich(params, enrich)
+        if limit is not None:
+            params["limit"] = int(limit)
+        if wildcard is not None:
+            params["wildcard"] = bool(wildcard)
+        if categories_include:
+            include_list = [
+                str(category).strip()
+                for category in categories_include
+                if isinstance(category, str) and category.strip()
+            ]
+            if include_list:
+                params["categories_include"] = ",".join(sorted(include_list))
+
+        path: Optional[str] = None
+        normalized = type_value.lower() if isinstance(type_value, str) else None
+        if normalized in {IndicatorType.DOMAIN.value, "dom"}:
+            path = f"api/axon/domain/registration/history/{key_value}"
+        elif normalized == IndicatorType.STRING.value:
+            path = "api/axon/string/registration/history2"
+            params["string"] = key_value
+        else:
+            raise ValueError("get_registration_history supports only domain or string indicators")
+
+        params = {k: v for k, v in params.items() if v is not None}
+        payload = self._get(path, params=params or None)
+        return ValidinResponse.from_payload(
+            payload,
+            record_class=RegistrationRecord,
+            client=self,
+        )
 
     def get_lookalikes(
         self,

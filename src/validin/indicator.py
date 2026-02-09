@@ -81,3 +81,15 @@ class Indicator:
             raise TypeError("extra() is only available for string indicators")
         client = self._require_client()
         return client.get_extra_history(indicator=self)
+
+    def registration(self, **kwargs: Any):
+        """
+        Retrieve registration history for this indicator when supported.
+        """
+
+        if self.type not in {IndicatorType.STRING, IndicatorType.DOMAIN}:
+            raise TypeError("registration() is only available for string or domain indicators")
+        if "indicator" in kwargs:
+            raise TypeError("indicator is managed by Indicator.registration")
+        client = self._require_client()
+        return client.get_registration_history(indicator=self, **kwargs)
