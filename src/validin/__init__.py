@@ -16,6 +16,7 @@ from .ip import ASN, IP, IPv4, IPv6, Location
 from .registration import Registration
 from .registration_record import RegistrationRecord
 from .project import Project, ProjectIndicatorRecord, Tag
+from .scan import Scan
 
 __all__ = [
     "Annotation",
@@ -36,4 +37,5 @@ __all__ = [
     "Project",
     "ProjectIndicatorRecord",
     "Tag",
+    "Scan",
 ]

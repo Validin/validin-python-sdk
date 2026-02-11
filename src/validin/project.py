@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, TYPE_CHECKING
 if TYPE_CHECKING:
     from .client import ValidinClient
     from .indicator import Indicator
+    from .scan import Scan
 
 
 @dataclass
@@ -155,8 +156,8 @@ class Project:
         client = self._require_client()
         return client.get_project_indicators(self.project_id)
 
-    def scans(self) -> Dict[str, Any]:
-        """List all scans for this project."""
+    def scans(self) -> List["Scan"]:
+        """List all scans for this project as ``Scan`` objects."""
         client = self._require_client()
         return client.get_project_scans(self.project_id)
 

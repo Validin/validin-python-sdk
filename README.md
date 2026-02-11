@@ -27,3 +27,33 @@ Command line helper commands ship with the SDK so you can interact with the API 
 All commands share the saved configuration; you no longer need to provide `--api-key` or `--endpoint` each time (flags/env vars can still override if needed).
 
 Run `validin` with no arguments to see this command list in the CLI.
+
+## Live Scan (SDK)
+
+`ValidinClient.start_live_scan(target, overrides=None)` and `ValidinClient.scan(target, overrides=None, ...)` accept:
+
+- `target`: domain, IP, URL, `Indicator`, or full API payload mapping.
+- `overrides`: optional object for default scan options.
+
+Expected `overrides` shape:
+
+```python
+{
+  "countries": ["US", "GB"],   # optional; omitted/empty lets API choose
+  "refer": "",                 # optional; defaults to ""
+  "user_agent": "Mozilla/5.0 ..."  # optional; maps to API "user-agent"
+}
+```
+
+Example:
+
+```python
+scan = client.start_live_scan("example.com")
+scan = client.scan("https://example.com/path", {"countries": ["US"]})
+# final status payload
+print(scan.raw)
+# parsed Crawl objects (default)
+print(scan.crawl_results())
+# raw crawl payload (for successful scans)
+print(scan.crawl_results(as_objects=False))
+```

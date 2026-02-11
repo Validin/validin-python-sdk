@@ -10,11 +10,14 @@ authors = [
 ]
 description = "A python SDK for the Validin API"
 readme = "README.md"
-requires-python = ">=3.7"
+requires-python = ">=3.8"
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
+]
+dependencies = [
+    "requests>=2.32.4",
 ]
 
 [tool.setuptools]

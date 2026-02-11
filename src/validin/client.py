@@ -2,7 +2,9 @@ import base64
 import binascii
 from datetime import date, datetime
 import re
-from typing import Any, Dict, Iterable, Mapping, Optional, Pattern, Union
+import time
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Pattern, TypedDict, Union
+from urllib.parse import urlsplit
 
 import requests
 
@@ -15,11 +17,34 @@ from .lookalike import LookalikeRecord
 from .project import Project, ProjectIndicatorRecord, Tag
 from .registration_record import RegistrationRecord
 from .response import ValidinResponse
+from .scan import Scan
 from .utils import (
     detect_indicator_type,
     normalize_indicator_type,
     normalize_timestamp,
 )
+
+DEFAULT_LIVE_SCAN_REFER = ""
+DEFAULT_LIVE_SCAN_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
+)
+
+
+class LiveScanOverrides(TypedDict, total=False):
+    """
+    Overrides accepted by ``start_live_scan`` / ``scan`` when target is a simple value.
+
+    Keys:
+    - countries: Country codes to scan from (omit/empty to let the API choose)
+    - refer: Referrer header value (defaults to ``""``)
+    - user_agent: User-Agent header value (mapped to API field ``"user-agent"``)
+    """
+
+    countries: List[str]
+    refer: str
+    user_agent: str
+
 
 class ValidinClient:
     def __init__(self, endpoint: str, api_key: str):
@@ -806,6 +831,208 @@ class ValidinClient:
             except ValueError:
                 return None
 
+    # ── Scan APIs ───────────────────────────────────────────────────────
+
+    def start_live_scan(
+        self,
+        target: Union[str, Indicator, Mapping[str, Any]],
+        overrides: Optional[LiveScanOverrides] = None,
+    ):
+        """
+        Start an on-demand live scan.
+
+        Args:
+            target: Domain, IP, URL, Indicator, or full request payload mapping.
+            overrides: Optional override mapping for the default payload when
+                       ``target`` is a simple string/indicator. Expected keys:
+                       ``countries`` (list[str]), ``refer`` (str), ``user_agent`` (str).
+                       Additional keys are passed through directly.
+        """
+        data = self._build_live_scan_payload(
+            target=target,
+            overrides=overrides,
+        )
+
+        payload = self._post("api/axon/live/scan/start", data=dict(data))
+        scan = self._build_scan(payload)
+        return scan if scan is not None else payload
+
+    def scan(
+        self,
+        target: Union[str, Indicator, Mapping[str, Any]],
+        overrides: Optional[LiveScanOverrides] = None,
+        *,
+        poll_interval: float = 2.0,
+        timeout: float = 120.0,
+    ) -> Scan:
+        """
+        Start a live scan, poll until terminal status, then fetch crawl results.
+
+        Args:
+            target: Domain, IP, URL, Indicator, or full request payload mapping.
+            overrides: Optional override mapping for the default payload when
+                       ``target`` is a simple string/indicator. Expected keys:
+                       ``countries`` (list[str]), ``refer`` (str), ``user_agent`` (str).
+                       Additional keys are passed through directly.
+            poll_interval: Seconds to wait between result polls.
+            timeout: Maximum seconds to wait before raising ``TimeoutError``.
+
+        Returns:
+            A hydrated ``Scan`` object. After completion:
+            - ``scan.raw`` contains the final ``/results`` payload
+            - ``scan.crawl_raw`` contains the ``/crawl`` payload for successful scans
+            - ``scan.crawl_records`` contains parsed crawl records
+        """
+        if poll_interval < 0:
+            raise ValueError("poll_interval must be >= 0")
+        if timeout <= 0:
+            raise ValueError("timeout must be > 0")
+
+        started = self.start_live_scan(
+            target,
+            overrides=overrides,
+        )
+        scan_obj: Optional[Scan]
+        if isinstance(started, Scan):
+            scan_obj = started
+        elif isinstance(started, Mapping):
+            scan_obj = self._build_scan(started)
+        else:
+            scan_obj = None
+
+        if scan_obj is None:
+            raise ValueError("Unable to determine scan_id from start_live_scan response")
+
+        terminal_statuses = {"finished", "failed", "error", "cancelled", "canceled"}
+        success_statuses = {"finished", "success", "completed", "complete"}
+
+        deadline = time.monotonic() + timeout
+
+        while True:
+            scan_obj.results()
+
+            status_value = scan_obj.status
+            normalized_status = status_value.lower() if status_value else ""
+            if normalized_status in terminal_statuses:
+                break
+
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"Timed out waiting for scan {scan_obj.scan_id} after {timeout} seconds"
+                )
+
+            if poll_interval:
+                time.sleep(poll_interval)
+
+        if normalized_status in success_statuses:
+            scan_obj.crawl_results()
+
+        return scan_obj
+
+    def _build_live_scan_payload(
+        self,
+        *,
+        target: Union[str, Indicator, Mapping[str, Any]],
+        overrides: Optional[LiveScanOverrides],
+    ) -> Dict[str, Any]:
+        if overrides is not None and not isinstance(overrides, Mapping):
+            raise TypeError("overrides must be a mapping")
+
+        overrides_data: Dict[str, Any] = dict(overrides or {})
+        if isinstance(target, Mapping):
+            data: Dict[str, Any] = dict(target)
+        else:
+            data = {"find": self._normalize_live_scan_target(target)}
+
+        if "user_agent" in data and "user-agent" not in data:
+            data["user-agent"] = data.pop("user_agent")
+
+        if "user_agent" in overrides_data and "user-agent" not in overrides_data:
+            overrides_data["user-agent"] = overrides_data.pop("user_agent")
+
+        data.update(overrides_data)
+
+        if "find" not in data or not str(data.get("find") or "").strip():
+            raise ValueError("live scan payload requires a non-empty 'find' value")
+
+        if "countries" in data:
+            raw_countries = data.get("countries")
+            if raw_countries is None:
+                normalized_countries = []
+            elif isinstance(raw_countries, str):
+                normalized_countries = [raw_countries.strip()] if raw_countries.strip() else []
+            else:
+                normalized_countries = [
+                    str(code).strip()
+                    for code in (raw_countries or [])
+                    if code is not None and str(code).strip()
+                ]
+            if normalized_countries:
+                data["countries"] = normalized_countries
+            else:
+                data.pop("countries", None)
+
+        if "refer" not in data:
+            data["refer"] = DEFAULT_LIVE_SCAN_REFER
+        else:
+            data["refer"] = str(data["refer"])
+
+        if "user-agent" not in data:
+            data["user-agent"] = DEFAULT_LIVE_SCAN_USER_AGENT
+        else:
+            if not str(data["user-agent"]).strip():
+                raise ValueError("user-agent must be non-empty when provided")
+            data["user-agent"] = str(data["user-agent"])
+
+        return data
+
+    def _normalize_live_scan_target(
+        self,
+        target: Union[str, Indicator],
+    ) -> str:
+        target_value = (
+            target.value if isinstance(target, Indicator) else str(target).strip()
+        )
+        if not target_value:
+            raise ValueError("target must be a non-empty domain, ip, or URL")
+
+        parsed = urlsplit(target_value if "://" in target_value else f"//{target_value}")
+        host = parsed.hostname
+        if not host:
+            raise ValueError("target must be a valid domain, ip, or URL")
+
+        try:
+            target_type = detect_indicator_type(host)
+        except ValueError as exc:
+            raise ValueError("target must be a valid domain, ip, or URL") from exc
+
+        if target_type not in {IndicatorType.DOMAIN.value, IndicatorType.IP.value}:
+            raise ValueError("target must be a domain, ip, or URL containing one")
+
+        if "://" in target_value:
+            return target_value
+        return f"https://{target_value}"
+
+    def get_live_scan_results(self, scan_id: str):
+        """
+        Retrieve live scan status/results for a scan id.
+
+        Args:
+            scan_id: Scan ID (GUID).
+        """
+        self._validate_scan_id(scan_id)
+        return self._get(f"api/axon/live/scan/results/{scan_id}")
+
+    def get_live_scan_crawl_results(self, scan_id: str):
+        """
+        Retrieve live scan crawl results for a scan id.
+
+        Args:
+            scan_id: Scan ID (GUID).
+        """
+        self._validate_scan_id(scan_id)
+        return self._get(f"api/axon/live/scan/results/{scan_id}/crawl")
+
     # ── Project APIs ────────────────────────────────────────────────────
 
     def list_projects(self) -> list[Project]:
@@ -1003,7 +1230,7 @@ class ValidinClient:
         }
         return self._post(f"api/project/{project_id}/indicators/add_note", data=data)
 
-    def get_project_scans(self, project_id: str):
+    def get_project_scans(self, project_id: str) -> List[Scan]:
         """
         Get all scans for a specific project.
 
@@ -1011,7 +1238,44 @@ class ValidinClient:
             project_id: Project ID (GUID).
         """
         self._validate_project_id(project_id)
-        return self._get(f"api/project/{project_id}/scans")
+        payload = self._get(f"api/project/{project_id}/scans")
+        if not isinstance(payload, Mapping):
+            raise TypeError(
+                "Expected project scans payload to be an object containing 'scans'"
+            )
+        if "scans" not in payload:
+            raise ValueError("Project scans payload missing required 'scans' field")
+
+        scans_payload = payload.get("scans")
+        if not isinstance(scans_payload, list):
+            raise TypeError("Project scans payload field 'scans' must be a list")
+
+        scans: List[Scan] = []
+        for index, entry in enumerate(scans_payload):
+            if not isinstance(entry, Mapping):
+                raise TypeError(f"scans[{index}] must be an object")
+
+            crate_id = str(entry.get("crate_id") or "").strip()
+            if not crate_id:
+                raise ValueError(
+                    f"scans[{index}] missing required field 'crate_id'"
+                )
+
+            raw_project = entry.get("project_id")
+            project_value = (
+                str(raw_project).strip()
+                if raw_project is not None and str(raw_project).strip()
+                else project_id
+            )
+            scans.append(
+                Scan(
+                    scan_id=crate_id,
+                    project_id=project_value,
+                    raw=entry,
+                    client=self,
+                )
+            )
+        return scans
 
     def get_project_alert_dates(self, project_id: str):
         """
@@ -1156,7 +1420,59 @@ class ValidinClient:
             ref_id=entry.get("ref_id"),
         )
 
+    def _build_scan(self, entry: Any, project_id: Optional[str] = None) -> Optional[Scan]:
+        if isinstance(entry, Scan):
+            if entry.client is None:
+                entry.client = self
+            if project_id and not entry.project_id:
+                entry.project_id = project_id
+            return entry
+
+        if not isinstance(entry, Mapping):
+            return None
+
+        candidate_mappings: List[Mapping[str, Any]] = [entry]
+        for key in ("scan", "data", "result"):
+            nested = entry.get(key)
+            if isinstance(nested, Mapping):
+                candidate_mappings.append(nested)
+
+        for nested in entry.values():
+            if isinstance(nested, Mapping) and nested not in candidate_mappings:
+                candidate_mappings.append(nested)
+
+        selected: Optional[Mapping[str, Any]] = None
+        scan_id = ""
+        for candidate in candidate_mappings:
+            scan_id = str(candidate.get("scan_id") or candidate.get("crate_id") or "").strip()
+            if scan_id:
+                selected = candidate
+                break
+
+        if not scan_id:
+            return None
+
+        source = selected or entry
+        project_value = project_id
+        raw_project = source.get("project_id")
+        if raw_project is None:
+            raw_project = entry.get("project_id")
+        if raw_project is not None and str(raw_project).strip():
+            project_value = str(raw_project).strip()
+
+        return Scan(
+            scan_id=scan_id,
+            project_id=project_value,
+            raw=source,
+            client=self,
+        )
+
     @staticmethod
     def _validate_project_id(project_id: str) -> None:
         if not project_id or not str(project_id).strip():
             raise ValueError("project_id must be a non-empty UUID string")
+
+    @staticmethod
+    def _validate_scan_id(scan_id: str) -> None:
+        if not scan_id or not str(scan_id).strip():
+            raise ValueError("scan_id must be a non-empty UUID string")
