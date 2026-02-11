@@ -14,6 +14,31 @@ class IndicatorType(str, Enum):
     HASH   = "hash"
     STRING = "string"
 
+    @property
+    def api_type(self) -> str:
+        """Return the short API-level type token (``dom``, ``ip``, ``hash``, ``raw``)."""
+        if self is IndicatorType.DOMAIN:
+            return "dom"
+        if self is IndicatorType.IP:
+            return "ip"
+        if self is IndicatorType.HASH:
+            return "hash"
+        return "raw"
+
+    @classmethod
+    def from_api_type(cls, token: str) -> "IndicatorType":
+        """Resolve an API-level type token (``dom``, ``raw``, …) to an ``IndicatorType``."""
+        normalized = token.strip().lower()
+        if normalized == "dom":
+            return cls.DOMAIN
+        if normalized == "ip":
+            return cls.IP
+        if normalized == "hash":
+            return cls.HASH
+        if normalized == "raw":
+            return cls.STRING
+        raise ValueError(f"Unknown API type token '{token}'")
+
 
 @dataclass
 class Indicator:

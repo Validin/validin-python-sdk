@@ -1,43 +1,118 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple, TYPE_CHECKING, Union
+from datetime import datetime
+from typing import Any, Dict, Iterable, List, Mapping, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .client import ValidinClient
-    from .domain import Domain
     from .indicator import Indicator
-    from .ip import IP
 
 
 @dataclass
-class ProjectIndicators:
+class Tag:
     """
-    Container for a project's typed indicator lists.
-
-    Each list contains fully-typed SDK objects rather than raw dicts:
-      - ``domains`` — ``Domain`` instances (API type ``dom``)
-      - ``ips``     — ``IP`` instances (API type ``ip``)
-      - ``hashes``  — ``Indicator`` instances with ``type=HASH`` (API type ``hash``)
-      - ``strings`` — ``Indicator`` instances with ``type=STRING`` (API type ``raw``)
+    A project indicator tag with display metadata.
     """
 
-    domains: Tuple["Domain", ...] = ()
-    ips: Tuple["IP", ...] = ()
-    hashes: Tuple["Indicator", ...] = ()
-    strings: Tuple["Indicator", ...] = ()
-    raw: Optional[Mapping[str, Any]] = field(default=None, repr=False)
-
-    def all(self) -> List[Union["Domain", "IP", "Indicator"]]:
-        """Return a flat list of every indicator regardless of type."""
-        return [*self.domains, *self.ips, *self.hashes, *self.strings]
+    name: str
+    color: Optional[str] = None
+    text_color: Optional[str] = None
+    description: Optional[str] = None
 
     def to_dict(self) -> dict:
         return {
-            "dom": [d.to_dict() for d in self.domains],
-            "ip": [ip.to_dict() for ip in self.ips],
-            "hash": [h.to_dict() for h in self.hashes],
-            "raw": [s.to_dict() for s in self.strings],
+            "name": self.name,
+            "color": self.color,
+            "text_color": self.text_color,
+            "description": self.description,
+        }
+
+    @classmethod
+    def from_payload(cls, data: Mapping[str, Any]) -> "Tag":
+        return cls(
+            name=str(data.get("name", "")),
+            color=data.get("color"),
+            text_color=data.get("text_color"),
+            description=data.get("description"),
+        )
+
+    def __str__(self) -> str:
+        return self.name
+
+
+@dataclass
+class ProjectIndicatorRecord:
+    """
+    Represents a single indicator within a Validin project.
+
+    Mutation methods (``add_note``, ``add_tags``, ``delete_tags``) operate
+    directly on this indicator within the project.
+    """
+
+    key: "Indicator"
+    added_by: str
+    project_id: Optional[str] = field(default=None, repr=False)
+    time: Optional[datetime] = None
+    alert: bool = False
+    note: Optional[str] = None
+    tags: List[Tag] = field(default_factory=list)
+    ref_id: Optional[str] = None
+
+    # ── Helpers ─────────────────────────────────────────────────────────
+
+    def _require_project_id(self) -> str:
+        if not self.project_id:
+            raise RuntimeError(
+                "This ProjectIndicatorRecord is not associated with a project."
+            )
+        return self.project_id
+
+    # ── Mutations ───────────────────────────────────────────────────────
+
+    def add_note(self, note: str) -> Dict[str, Any]:
+        """Add or update this indicator's note."""
+        client = self.key._require_client()
+        result = client.add_project_indicator_note(
+            self._require_project_id(),
+            key=self.key.value,
+            indicator_type=self.key.type.api_type,
+            note=note,
+        )
+        self.note = note
+        return result
+
+    def add_tags(self, tags: List[str]) -> Dict[str, Any]:
+        """Add tags to this indicator."""
+        client = self.key._require_client()
+        return client.add_project_indicator_tags(
+            self._require_project_id(),
+            key=self.key.value,
+            indicator_type=self.key.type.api_type,
+            tags=tags,
+        )
+
+    def delete_tags(self, tags: List[str]) -> Dict[str, Any]:
+        """Remove tags from this indicator."""
+        client = self.key._require_client()
+        return client.delete_project_indicator_tags(
+            self._require_project_id(),
+            key=self.key.value,
+            indicator_type=self.key.type.api_type,
+            tags=tags,
+        )
+
+    # ── Serialization ───────────────────────────────────────────────────
+
+    def to_dict(self) -> dict:
+        return {
+            "key": self.key.to_dict() if self.key else None,
+            "added_by": self.added_by,
+            "time": self.time.isoformat() if self.time else None,
+            "alert": self.alert,
+            "note": self.note,
+            "tags": [t.to_dict() for t in self.tags],
+            "ref_id": self.ref_id,
         }
 
 
@@ -69,8 +144,14 @@ class Project:
         client = self._require_client()
         return client.get_project(self.project_id)
 
-    def indicators(self) -> ProjectIndicators:
-        """List all indicators in this project, returned as typed objects."""
+    def indicators(self):
+        """
+        List all indicators in this project.
+
+        Returns a ``ValidinResponse`` whose records contain
+        ``ProjectIndicatorRecord`` instances with fully-typed ``key``
+        indicators.
+        """
         client = self._require_client()
         return client.get_project_indicators(self.project_id)
 
@@ -148,45 +229,6 @@ class Project:
         """
         client = self._require_client()
         return client.delete_project_indicators(self.project_id, types=types)
-
-    def add_indicator_tags(
-        self,
-        *,
-        key: str,
-        indicator_type: str,
-        tags: List[str],
-    ) -> Dict[str, Any]:
-        """Add tags to a specific indicator in this project."""
-        client = self._require_client()
-        return client.add_project_indicator_tags(
-            self.project_id, key=key, indicator_type=indicator_type, tags=tags
-        )
-
-    def delete_indicator_tags(
-        self,
-        *,
-        key: str,
-        indicator_type: str,
-        tags: List[str],
-    ) -> Dict[str, Any]:
-        """Delete tags from a specific indicator in this project."""
-        client = self._require_client()
-        return client.delete_project_indicator_tags(
-            self.project_id, key=key, indicator_type=indicator_type, tags=tags
-        )
-
-    def add_indicator_note(
-        self,
-        *,
-        key: str,
-        indicator_type: str,
-        note: str,
-    ) -> Dict[str, Any]:
-        """Add or update a note on a specific indicator in this project."""
-        client = self._require_client()
-        return client.add_project_indicator_note(
-            self.project_id, key=key, indicator_type=indicator_type, note=note
-        )
 
     # ── Serialization ───────────────────────────────────────────────────
 

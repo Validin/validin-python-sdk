@@ -12,7 +12,7 @@ from .domain import Domain
 from .indicator import Indicator, IndicatorType
 from .ip import IP
 from .lookalike import LookalikeRecord
-from .project import Project, ProjectIndicators
+from .project import Project, ProjectIndicatorRecord, Tag
 from .registration_record import RegistrationRecord
 from .response import ValidinResponse
 from .utils import (
@@ -842,19 +842,44 @@ class ValidinClient:
             pid = str(payload.get("project_id") or payload.get("id") or project_id)
         return Project(project_id=pid, raw=payload, client=self)
 
-    def get_project_indicators(self, project_id: str) -> ProjectIndicators:
+    def get_project_indicators(self, project_id: str) -> ValidinResponse:
         """
         Get all indicators for a specific project.
 
-        Returns a ``ProjectIndicators`` instance whose ``domains``, ``ips``,
-        ``hashes``, and ``strings`` fields contain fully-typed SDK objects.
+        Returns a ``ValidinResponse`` whose ``"indicators"`` record list
+        contains ``ProjectIndicatorRecord`` instances with fully-typed
+        ``key`` indicators.
 
         Args:
             project_id: Project ID (GUID).
         """
         self._validate_project_id(project_id)
         payload = self._get(f"api/project/{project_id}/indicators")
-        return self._parse_project_indicators(payload)
+
+        items = []
+        if isinstance(payload, Mapping):
+            items = payload.get("indicators") or []
+        elif isinstance(payload, list):
+            items = payload
+
+        records = [
+            rec
+            for rec in (
+                self._build_project_indicator_record(entry, project_id)
+                for entry in items
+            )
+            if rec is not None
+        ]
+
+        return ValidinResponse(
+            query_key=project_id,
+            query_opts={},
+            status="ok",
+            records=tuple(records),
+            records_returned=len(records),
+            limited=False,
+            raw=payload,
+        )
 
     def add_project_indicators(
         self,
@@ -1057,109 +1082,79 @@ class ValidinClient:
             params=params or None,
         )
 
-    def _parse_project_indicators(
-        self, payload: Any
-    ) -> ProjectIndicators:
+    def _build_project_indicator_record(
+        self, entry: Any, project_id: str
+    ) -> Optional[ProjectIndicatorRecord]:
         """
-        Convert a raw project-indicators payload into typed SDK objects.
+        Convert a single raw indicator dict from a project-indicators
+        response into a ``ProjectIndicatorRecord``.
 
-        The API groups indicators by type key (``dom``, ``ip``, ``hash``,
-        ``raw``).  Each entry can be a plain string or a mapping with at
-        least a ``key`` or ``value`` field.
-        """
-
-        if not isinstance(payload, Mapping):
-            return ProjectIndicators(raw=payload)
-
-        # The indicators may live under a top-level "types" key (mirroring
-        # the add/delete request shape), directly at the top level keyed by
-        # type, or under an "indicators" wrapper.
-        types_data: Mapping[str, Any] = (
-            payload.get("types")
-            or payload.get("indicators")
-            or payload
-        )
-
-        if not isinstance(types_data, Mapping):
-            return ProjectIndicators(raw=payload)
-
-        domains = tuple(
-            self._coerce_project_indicator(entry, "dom")
-            for entry in (types_data.get("dom") or [])
-        )
-        ips = tuple(
-            self._coerce_project_indicator(entry, "ip")
-            for entry in (types_data.get("ip") or [])
-        )
-        hashes = tuple(
-            self._coerce_project_indicator(entry, "hash")
-            for entry in (types_data.get("hash") or [])
-        )
-        strings = tuple(
-            self._coerce_project_indicator(entry, "raw")
-            for entry in (types_data.get("raw") or [])
-        )
-
-        return ProjectIndicators(
-            domains=domains,
-            ips=ips,
-            hashes=hashes,
-            strings=strings,
-            raw=payload,
-        )
-
-    def _coerce_project_indicator(
-        self, entry: Any, type_key: str
-    ) -> Union[Domain, IP, Indicator]:
-        """
-        Convert a single indicator entry from a project response into the
-        appropriate SDK type.
-
-        ``type_key`` is the API-level type bucket (``dom``, ``ip``,
-        ``hash``, ``raw``) that the entry came from.
-
-        Each entry may be:
-          - a plain string (the indicator value)
-          - a mapping with ``key`` or ``value`` plus optional metadata
+        Returns ``None`` for entries that cannot be parsed.
         """
 
-        # ── Determine the value string ──────────────────────────────────
-        if isinstance(entry, str):
-            value = entry.strip()
-            extra: Mapping[str, Any] = {}
-        elif isinstance(entry, Mapping):
-            value = str(
-                entry.get("key") or entry.get("value") or ""
-            ).strip()
-            extra = entry
-        else:
-            value = str(entry).strip()
-            extra = {}
+        if not isinstance(entry, Mapping):
+            return None
 
-        if not value:
-            # Fallback: return a generic Indicator so we never drop entries
-            return Indicator(
-                value=str(entry) or "<empty>",
-                type=IndicatorType.STRING,
-                client=self,
-            )
+        # ── key → typed Indicator ───────────────────────────────────────
+        key_value = str(entry.get("key") or "").strip()
+        if not key_value:
+            return None
 
-        # ── Map the API type key to an SDK class ────────────────────────
-        _TYPE_KEY_MAP = {
-            "dom": IndicatorType.DOMAIN,
-            "ip": IndicatorType.IP,
-            "hash": IndicatorType.HASH,
-            "raw": IndicatorType.STRING,
-        }
-        indicator_type = _TYPE_KEY_MAP.get(type_key, IndicatorType.STRING)
+        key_type = str(entry.get("key_type") or "").strip().lower()
+        try:
+            indicator_type = IndicatorType.from_api_type(key_type)
+        except ValueError:
+            indicator_type = IndicatorType.STRING
 
         if indicator_type == IndicatorType.DOMAIN:
-            return Domain(value=value, client=self)
-        if indicator_type == IndicatorType.IP:
-            return IP(value=value, client=self)
+            key_indicator = Domain(value=key_value, client=self)
+        elif indicator_type == IndicatorType.IP:
+            key_indicator = IP(value=key_value, client=self)
+        else:
+            key_indicator = Indicator(
+                value=key_value, type=indicator_type, client=self
+            )
 
-        # HASH or STRING (raw)
-        return Indicator(value=value, type=indicator_type, client=self)
+        # ── added_by: email or "external" ──────────────────────────────
+        added_by_obj = entry.get("added_by_obj") or {}
+        if isinstance(added_by_obj, Mapping) and added_by_obj.get("external"):
+            added_by = "external"
+        elif isinstance(added_by_obj, Mapping) and added_by_obj.get("email"):
+            added_by = str(added_by_obj["email"])
+        else:
+            added_by = str(entry.get("added_by") or "unknown")
+
+        # ── time → datetime ────────────────────────────────────────────
+        time_value = entry.get("time")
+        time_dt: Optional[datetime] = None
+        if isinstance(time_value, (int, float)):
+            try:
+                time_dt = datetime.fromtimestamp(time_value)
+            except (OverflowError, OSError):
+                pass
+        elif isinstance(time_value, str):
+            try:
+                time_dt = datetime.fromisoformat(time_value)
+            except ValueError:
+                pass
+
+        # ── tags ────────────────────────────────────────────────────────
+        tags = [
+            Tag.from_payload(t)
+            for t in (entry.get("tags") or [])
+            if isinstance(t, Mapping)
+        ]
+
+        return ProjectIndicatorRecord(
+            key=key_indicator,
+            added_by=added_by,
+            project_id=project_id,
+            time=time_dt,
+            alert=bool(entry.get("alert", False)),
+            note=entry.get("note"),
+            tags=tags,
+            ref_id=entry.get("ref_id"),
+        )
 
     @staticmethod
     def _validate_project_id(project_id: str) -> None:
