@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from ipaddress import ip_address, IPv4Address, IPv6Address
-from typing import Any, Iterable, Mapping, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import Any, ClassVar, Iterable, Mapping, Optional, Sequence, Tuple, TYPE_CHECKING
 
 from .annotation import Annotation
 from .certificate import Certificate
@@ -35,6 +35,25 @@ class ValidinResponse:
     records_returned: int = 0
     limited: bool = False
     raw: Mapping[str, Any] | None = None
+    _DNS_LOCATION_FIELDS: ClassVar[Tuple[str, ...]] = (
+        "country",
+        "latitude",
+        "longitude",
+        "postcode",
+        "city",
+        "state",
+        "cidr",
+    )
+    _DNS_ASN_FIELDS: ClassVar[Tuple[str, ...]] = (
+        "number",
+        "name",
+        "owner",
+        "country",
+        "cidrs",
+    )
+    _SCHEMA_DNS: ClassVar[Tuple[str, ...]] = ("dns", "extra", "ptr", "pivots")
+    _SCHEMA_CERTIFICATE: ClassVar[Tuple[str, ...]] = ("cert", "certificate", "certificates")
+    _SCHEMA_REGISTRATION: ClassVar[Tuple[str, ...]] = ("registration", "registrations")
 
     @classmethod
     def from_payload(
@@ -101,25 +120,51 @@ class ValidinResponse:
     def get(self, record_type: str) -> Tuple[Any, ...]:
         return self.records.get(record_type, ())
 
-    def to_dataframe(self, include_headers: bool = False):
+    def to_dataframe(
+        self,
+        include_headers: bool = False,
+        schema: Optional[str] = None,
+    ):
         """
         Flatten the response records into a table-like structure that can be
         directly passed to pandas.DataFrame or csv writers.
+
+        Args:
+            include_headers: When True, return a tuple of (headers, rows).
+            schema: Optional schema selector. Use "dns"/"extra"/"ptr"/"pivots"
+                for the expanded DNS schema (key/value metadata), "certificate"
+                for certificate observations, or "registration" for WHOIS-style
+                registration records. Anything else falls back to the legacy
+                compact schema.
         """
 
-        headers: Sequence[str] = (
-            "query_key",
-            "query_type",
-            "record_type",
-            "category",
-            "key_value",
-            "key_type",
-            "value",
-            "value_type",
-            "value_details",
-            "first_seen",
-            "last_seen",
-        )
+        schema_key = (schema or "default").lower()
+        if schema_key in self._SCHEMA_DNS:
+            headers: Sequence[str] = self._dns_headers()
+            row_builder = self._record_to_dns_row
+        elif schema_key in self._SCHEMA_CERTIFICATE:
+            headers = self._certificate_headers()
+            row_builder = self._record_to_certificate_row
+        elif schema_key in self._SCHEMA_REGISTRATION:
+            headers = self._registration_headers()
+            row_builder = self._record_to_registration_row
+        else:
+            headers = (
+                "query_key",
+                "query_type",
+                "record_type",
+                "category",
+                "key_value",
+                "key_type",
+                "key_popularity",
+                "value",
+                "value_type",
+                "value_popularity",
+                "value_details",
+                "first_seen",
+                "last_seen",
+            )
+            row_builder = self._record_to_row
 
         query_type = self.query_opts.get("type")
         if isinstance(query_type, IndicatorType):
@@ -129,7 +174,7 @@ class ValidinResponse:
         for record_type, entries in self.records.items():
             for record in entries:
                 rows.append(
-                    self._record_to_row(
+                    row_builder(
                         record_type=record_type,
                         record=record,
                         query_type=query_type,
@@ -275,12 +320,19 @@ class ValidinResponse:
         record: Any,
         query_type: Optional[str],
     ) -> Mapping[str, Any]:
-        key_value, key_type = self._flatten_indicator(getattr(record, "key", None))
+        category = getattr(record, "category", record_type)
+        key_indicator = getattr(record, "key", None)
+        key_value, key_type = self._flatten_indicator(key_indicator)
+        key_popularity = self._indicator_popularity(key_indicator, category=category)
         (
             value_value,
             value_type,
             value_details,
         ) = self._flatten_value(getattr(record, "value", None))
+        value_popularity = self._indicator_popularity(
+            getattr(record, "value", None),
+            category=category,
+        )
 
         def _dt(value: Optional[datetime]) -> Optional[str]:
             return value.isoformat() if isinstance(value, datetime) else None
@@ -289,15 +341,451 @@ class ValidinResponse:
             "query_key": self.query_key,
             "query_type": query_type,
             "record_type": record_type,
-            "category": getattr(record, "category", record_type),
+            "category": category,
             "key_value": key_value,
             "key_type": key_type,
+            "key_popularity": key_popularity,
             "value": value_value,
             "value_type": value_type,
+            "value_popularity": value_popularity,
             "value_details": value_details,
             "first_seen": _dt(getattr(record, "first_seen", None)),
             "last_seen": _dt(getattr(record, "last_seen", None)),
         }
+
+    def _record_to_dns_row(
+        self,
+        *,
+        record_type: str,
+        record: Any,
+        query_type: Optional[str],
+    ) -> Mapping[str, Any]:
+        row = {
+            "query_key": self.query_key,
+            "query_type": query_type,
+            "record_type": record_type,
+            "category": getattr(record, "category", record_type),
+            "first_seen": self._format_dt(getattr(record, "first_seen", None)),
+            "last_seen": self._format_dt(getattr(record, "last_seen", None)),
+        }
+        category = row["category"] or ""
+        row.update(
+            self._flatten_dns_indicator(
+                "key",
+                getattr(record, "key", None),
+                category=category,
+            )
+        )
+        row.update(
+            self._flatten_dns_indicator(
+                "value",
+                getattr(record, "value", None),
+                category=category,
+            )
+        )
+        return row
+
+    def _record_to_certificate_row(
+        self,
+        *,
+        record_type: str,
+        record: Any,
+        query_type: Optional[str],
+    ) -> Mapping[str, Any]:
+        key_value, key_type = self._flatten_indicator(getattr(record, "key", None))
+        cert: Optional[Certificate] = getattr(record, "value", None)
+        row = {
+            "query_key": self.query_key,
+            "query_type": query_type,
+            "record_type": record_type,
+            "category": getattr(record, "category", record_type),
+            "key_value": key_value,
+            "key_type": key_type,
+            "certificate_fingerprint": self._coerce_indicator_value(
+                getattr(cert, "fingerprint", None)
+            ),
+            "certificate_fingerprint_sha256": self._coerce_indicator_value(
+                getattr(cert, "fingerprint_sha256", None)
+            ),
+            "certificate_domains": self._serialize_indicator_collection(
+                getattr(cert, "domains", None)
+            ),
+            "certificate_issuer": str(getattr(cert, "issuer", None))
+            if getattr(cert, "issuer", None)
+            else None,
+            "certificate_issuer_country": getattr(cert, "issuer_country", None),
+            "certificate_issuer_org": getattr(cert, "issuer_org", None),
+            "certificate_issuer_org_unit": getattr(cert, "issuer_org_unit", None),
+            "certificate_issuer_common_name": getattr(cert, "issuer_common_name", None),
+            "certificate_not_before": self._format_dt(getattr(cert, "not_before", None)),
+            "certificate_not_after": self._format_dt(getattr(cert, "not_after", None)),
+            "certificate_verification_status": getattr(cert, "verification_status", None),
+            "certificate_verification_reason": getattr(cert, "verification_reason", None),
+            "certificate_chain_fingerprints": self._serialize_indicator_collection(
+                getattr(cert, "chain_fingerprints", None)
+            ),
+            "first_seen": self._format_dt(getattr(record, "first_seen", None)),
+            "last_seen": self._format_dt(getattr(record, "last_seen", None)),
+        }
+        return row
+
+    def _record_to_registration_row(
+        self,
+        *,
+        record_type: str,
+        record: Any,
+        query_type: Optional[str],
+    ) -> Mapping[str, Any]:
+        registration: Optional[Registration] = getattr(record, "value", None)
+        row = {
+            "query_key": self.query_key,
+            "query_type": query_type,
+            "record_type": record_type,
+            "category": getattr(record, "category", record_type),
+            "domain": self._coerce_indicator_value(
+                getattr(registration, "domain", None)
+            )
+            or self._coerce_indicator_value(getattr(record, "key", None)),
+            "protocol": getattr(registration, "protocol", None),
+            "snapshot_date": self._format_dt(getattr(registration, "snapshot_date", None)),
+            "found": getattr(registration, "found", None),
+            "status": self._serialize_strings(getattr(registration, "status", None)),
+            "nameservers": self._serialize_indicator_collection(
+                getattr(registration, "nameservers", None)
+            ),
+            "registrar": self._coerce_indicator_value(getattr(registration, "registrar", None)),
+            "related": self._serialize_strings(getattr(registration, "related", None)),
+            "sdns": self._serialize_strings(getattr(registration, "sdns", None)),
+            "changed": self._serialize_datetimes(getattr(registration, "changed", None)),
+            "registered": self._serialize_datetimes(getattr(registration, "registered", None)),
+            "expires": self._serialize_datetimes(getattr(registration, "expires", None)),
+            "updated": self._serialize_datetimes(getattr(registration, "updated", None)),
+            "deleted": self._serialize_datetimes(getattr(registration, "deleted", None)),
+            "transfer": self._serialize_datetimes(getattr(registration, "transfer", None)),
+            "indicators": self._serialize_indicator_mapping(
+                getattr(registration, "indicators", None)
+            ),
+            "source": getattr(registration, "source", None),
+            "first_seen": self._format_dt(getattr(record, "first_seen", None)),
+            "last_seen": self._format_dt(getattr(record, "last_seen", None)),
+        }
+        return row
+
+    @staticmethod
+    def _format_dt(value: Optional[datetime]) -> Optional[str]:
+        return value.isoformat() if isinstance(value, datetime) else None
+
+    @classmethod
+    def _dns_headers(cls) -> Tuple[str, ...]:
+        headers = [
+            "query_key",
+            "query_type",
+            "record_type",
+            "category",
+        ]
+        headers.extend(cls._dns_columns_for_prefix("key"))
+        headers.extend(cls._dns_columns_for_prefix("value"))
+        headers.extend(["first_seen", "last_seen"])
+        return tuple(headers)
+
+    @staticmethod
+    def _certificate_headers() -> Tuple[str, ...]:
+        return (
+            "query_key",
+            "query_type",
+            "record_type",
+            "category",
+            "key_value",
+            "key_type",
+            "certificate_fingerprint",
+            "certificate_fingerprint_sha256",
+            "certificate_domains",
+            "certificate_issuer",
+            "certificate_issuer_country",
+            "certificate_issuer_org",
+            "certificate_issuer_org_unit",
+            "certificate_issuer_common_name",
+            "certificate_not_before",
+            "certificate_not_after",
+            "certificate_verification_status",
+            "certificate_verification_reason",
+            "certificate_chain_fingerprints",
+            "first_seen",
+            "last_seen",
+        )
+
+    @staticmethod
+    def _registration_headers() -> Tuple[str, ...]:
+        return (
+            "query_key",
+            "query_type",
+            "record_type",
+            "category",
+            "domain",
+            "protocol",
+            "snapshot_date",
+            "found",
+            "status",
+            "nameservers",
+            "registrar",
+            "related",
+            "sdns",
+            "changed",
+            "registered",
+            "expires",
+            "updated",
+            "deleted",
+            "transfer",
+            "indicators",
+            "source",
+            "first_seen",
+            "last_seen",
+        )
+
+    @classmethod
+    def _dns_columns_for_prefix(cls, prefix: str) -> Sequence[str]:
+        columns = [
+            prefix,
+            f"{prefix}_e2ld",
+            f"{prefix}_etld",
+        ]
+        columns.extend(f"{prefix}_location_{field}" for field in cls._DNS_LOCATION_FIELDS)
+        columns.extend(f"{prefix}_asn_{field}" for field in cls._DNS_ASN_FIELDS)
+        columns.extend(
+            [
+                f"{prefix}_cidr",
+                f"{prefix}_popularity",
+                f"{prefix}_type",
+            ]
+        )
+        return columns
+
+    def _flatten_dns_indicator(
+        self,
+        prefix: str,
+        indicator: Optional[Indicator],
+        *,
+        category: str = "",
+    ) -> Mapping[str, Any]:
+        columns = {column: None for column in self._dns_columns_for_prefix(prefix)}
+        if indicator is None:
+            return columns
+
+        value_value, indicator_type = self._flatten_indicator(indicator)
+        columns[prefix] = value_value
+        columns[f"{prefix}_type"] = indicator_type
+        columns[f"{prefix}_e2ld"] = self._domain_component(indicator, "e2ld")
+        columns[f"{prefix}_etld"] = self._domain_component(indicator, "etld")
+        columns[f"{prefix}_cidr"] = self._first_cidr_value(getattr(indicator, "cidrs", None))
+        columns[f"{prefix}_popularity"] = self._indicator_popularity(
+            indicator,
+            category=category,
+        )
+
+        location = getattr(indicator, "location", None)
+        if location is not None:
+            for field in self._DNS_LOCATION_FIELDS:
+                column = f"{prefix}_location_{field}"
+                value = getattr(location, field, None)
+                if field == "cidr":
+                    columns[column] = self._coerce_indicator_value(value)
+                else:
+                    columns[column] = value
+
+        asn_entry = self._first_asn(indicator)
+        if asn_entry is not None:
+            columns[f"{prefix}_asn_number"] = getattr(asn_entry, "value", None)
+            columns[f"{prefix}_asn_name"] = getattr(asn_entry, "name", None)
+            columns[f"{prefix}_asn_owner"] = getattr(asn_entry, "owner", None)
+            columns[f"{prefix}_asn_country"] = getattr(asn_entry, "country", None)
+            columns[f"{prefix}_asn_cidrs"] = self._serialize_cidrs(
+                getattr(asn_entry, "cidrs", None)
+            )
+
+        return columns
+
+    @staticmethod
+    def _domain_component(indicator: Optional[Indicator], attribute: str) -> Optional[str]:
+        if not isinstance(indicator, Indicator):
+            return None
+        component = getattr(indicator, attribute, None)
+        return ValidinResponse._coerce_indicator_value(component)
+
+    @staticmethod
+    def _first_cidr_value(entries):
+        if entries in (None, "",):
+            return None
+        if isinstance(entries, Mapping):
+            entries = [entries]
+        if isinstance(entries, (str, bytes)):
+            return str(entries)
+        try:
+            iterator = iter(entries)
+        except TypeError:
+            return None
+        for item in iterator:
+            value = ValidinResponse._coerce_indicator_value(item)
+            if value:
+                return value
+        return None
+
+    @staticmethod
+    def _serialize_cidrs(entries) -> Optional[str]:
+        if entries in (None, "",):
+            return None
+        if isinstance(entries, Mapping):
+            entries = [entries]
+        values = []
+        try:
+            iterator = iter(entries)
+        except TypeError:
+            iterator = iter([entries])
+        for item in iterator:
+            value = ValidinResponse._coerce_indicator_value(item)
+            if value:
+                values.append(value)
+        return ", ".join(values) if values else None
+
+    @staticmethod
+    def _serialize_indicator_collection(entries) -> Optional[str]:
+        if entries in (None, "",):
+            return None
+        values = []
+        try:
+            iterator = iter(entries)
+        except TypeError:
+            iterator = iter([entries])
+        for item in iterator:
+            value = ValidinResponse._coerce_indicator_value(item)
+            if value:
+                values.append(value)
+        return ", ".join(values) if values else None
+
+    @staticmethod
+    def _serialize_strings(entries) -> Optional[str]:
+        if entries in (None, "",):
+            return None
+        values = []
+        try:
+            iterator = iter(entries)
+        except TypeError:
+            iterator = iter([entries])
+        for item in iterator:
+            if item in (None, "",):
+                continue
+            text = str(item).strip()
+            if text:
+                values.append(text)
+        return ", ".join(values) if values else None
+
+    @staticmethod
+    def _serialize_datetimes(entries) -> Optional[str]:
+        if entries in (None, "",):
+            return None
+        formatted = []
+        try:
+            iterator = iter(entries)
+        except TypeError:
+            iterator = iter([entries])
+        for item in iterator:
+            if isinstance(item, datetime):
+                formatted.append(item.isoformat())
+        return ", ".join(formatted) if formatted else None
+
+    @staticmethod
+    def _serialize_indicator_mapping(mapping) -> Optional[str]:
+        if not isinstance(mapping, Mapping):
+            return None
+        serialized = {}
+        for key, indicators in mapping.items():
+            values = []
+            try:
+                iterator = iter(indicators)
+            except TypeError:
+                iterator = iter([indicators])
+            for indicator in iterator:
+                value = ValidinResponse._coerce_indicator_value(indicator)
+                if value:
+                    values.append(value)
+            if values:
+                serialized[str(key)] = values
+        if not serialized:
+            return None
+        try:
+            return json.dumps(serialized)
+        except TypeError:
+            return str(serialized)
+
+    @staticmethod
+    def _coerce_indicator_value(value) -> Optional[str]:
+        if value in (None, "",):
+            return None
+        if isinstance(value, Indicator):
+            return value.value
+        if hasattr(value, "value"):
+            try:
+                return str(value.value)
+            except Exception:
+                pass
+        if isinstance(value, Mapping):
+            val = value.get("value") or value.get("cidr")
+            return str(val) if val not in (None, "") else None
+        return str(value)
+
+    @staticmethod
+    def _first_asn(indicator: Optional[Indicator]) -> Optional[ASN]:
+        if not isinstance(indicator, Indicator):
+            return None
+        ownership = getattr(indicator, "ownership", None)
+        if not ownership:
+            return None
+        for entry in ownership:
+            if entry is not None:
+                return entry
+        return None
+
+    @staticmethod
+    def _indicator_popularity(
+        indicator: Optional[Indicator],
+        *,
+        category: str = "",
+    ) -> Optional[Any]:
+        if not isinstance(indicator, Indicator):
+            return None
+        annotations = getattr(indicator, "annotations", None) or []
+        target_type = None
+        normalized_category = (category or "").upper()
+        if normalized_category.startswith("HOST-"):
+            suffix = normalized_category[5:]
+            if suffix:
+                target_type = f"PIVOT_COUNT_{suffix}"
+        for annotation in annotations:
+            risk_cat = (getattr(annotation, "risk_category", "") or "").lower()
+            if risk_cat != "val_popularity":
+                continue
+            annotation_type = (getattr(annotation, "annotation_type", "") or "").upper()
+            if target_type and annotation_type != target_type:
+                continue
+            return ValidinResponse._normalize_annotation_value(
+                getattr(annotation, "value", None)
+            )
+        return None
+
+    @staticmethod
+    def _normalize_annotation_value(value: Any):
+        if value in (None, "",):
+            return None
+        if isinstance(value, (int, float, str)):
+            return value
+        if isinstance(value, Mapping):
+            try:
+                return json.dumps(value)
+            except TypeError:
+                return str(dict(value))
+        try:
+            return json.dumps(list(value))
+        except TypeError:
+            return str(value)
 
     @staticmethod
     def _flatten_indicator(indicator: Optional[Indicator]):
