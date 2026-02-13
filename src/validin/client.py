@@ -761,7 +761,7 @@ class ValidinClient:
             query_key=query_key,
             query_opts=payload.get("query_opts", {}) or {},
             status=payload.get("status", "ok"),
-            records={"lookalikes": tuple(records)},
+            records=tuple(records),
             records_returned=len(records),
             limited=bool(payload.get("limited", False)),
             raw=payload,

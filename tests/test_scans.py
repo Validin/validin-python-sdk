@@ -2,6 +2,9 @@ import pytest
 from datetime import datetime, timezone
 
 from validin.client import ValidinClient
+from validin.domain import Domain
+from validin.indicator import Indicator, IndicatorType
+from validin.ip import IP
 from validin.project import Project
 from validin.scan import Scan
 
@@ -324,6 +327,51 @@ def test_project_scans_returns_scan_objects_from_client(monkeypatch):
 
     scans = project.scans()
     assert scans == expected
+
+
+def test_project_add_indicators_accepts_indicator_objects(monkeypatch):
+    client = _client()
+    project = Project(project_id="project-7", client=client)
+    observed = {}
+
+    def _add(project_id, *, types=None, note="", tags=None):
+        observed["project_id"] = project_id
+        observed["types"] = types
+        observed["note"] = note
+        observed["tags"] = tags
+        return {"status": "ok"}
+
+    monkeypatch.setattr(client, "add_project_indicators", _add)
+
+    result = project.add_indicators(
+        [
+            Domain("example.com"),
+            IP("1.2.3.4"),
+            Indicator(value="c0ffee", type=IndicatorType.HASH),
+            Indicator(value="login.php", type=IndicatorType.STRING),
+        ],
+        note="seed indicators",
+        tags=["watchlist"],
+    )
+
+    assert result == {"status": "ok"}
+    assert observed["project_id"] == "project-7"
+    assert observed["types"] == {
+        "dom": ["example.com"],
+        "ip": ["1.2.3.4"],
+        "hash": ["c0ffee"],
+        "raw": ["login.php"],
+    }
+    assert observed["note"] == "seed indicators"
+    assert observed["tags"] == ["watchlist"]
+
+
+def test_project_add_indicators_rejects_non_indicator_values():
+    client = _client()
+    project = Project(project_id="project-8", client=client)
+
+    with pytest.raises(TypeError):
+        project.add_indicators([Domain("example.com"), "1.2.3.4"])
 
 
 def test_start_live_scan_returns_scan_when_id_is_present(monkeypatch):

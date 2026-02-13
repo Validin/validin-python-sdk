@@ -4,9 +4,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, Iterable, List, Mapping, Optional, TYPE_CHECKING
 
+from .indicator import Indicator
+
 if TYPE_CHECKING:
     from .client import ValidinClient
-    from .indicator import Indicator
     from .scan import Scan
 
 
@@ -197,8 +198,8 @@ class Project:
 
     def add_indicators(
         self,
+        indicators: Iterable[Indicator],
         *,
-        types: Optional[Dict[str, List[str]]] = None,
         note: str = "",
         tags: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
@@ -206,11 +207,19 @@ class Project:
         Add indicators to this project.
 
         Args:
-            types: Mapping of indicator type to list of values,
-                   e.g. ``{"dom": ["example.com"], "ip": ["1.2.3.4"]}``.
+            indicators: Iterable of Indicator objects to add.
             note:  Optional note to attach to the indicators.
             tags:  Optional list of tags to apply.
         """
+        if indicators is None:
+            raise TypeError("indicators must be an iterable of Indicator objects")
+
+        types: Dict[str, List[str]] = {"dom": [], "ip": [], "hash": [], "raw": []}
+        for indicator in indicators:
+            if not isinstance(indicator, Indicator):
+                raise TypeError("indicators must contain Indicator objects")
+            types[indicator.type.api_type].append(indicator.value)
+
         client = self._require_client()
         return client.add_project_indicators(
             self.project_id, types=types, note=note, tags=tags
