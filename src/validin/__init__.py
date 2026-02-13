@@ -17,6 +17,7 @@ from .registration import Registration
 from .registration_record import RegistrationRecord
 from .project import Project, ProjectIndicatorRecord, Tag
 from .scan import Scan
+from .pivot_record import PivotsRecord
 
 __all__ = [
     "Annotation",
@@ -34,6 +35,7 @@ __all__ = [
     "IPv6",
     "Location",
     "ASN",
+    "PivotsRecord",
     "Project",
     "ProjectIndicatorRecord",
     "Tag",

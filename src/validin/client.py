@@ -16,6 +16,7 @@ from .ip import IP
 from .lookalike import LookalikeRecord
 from .project import Project, ProjectIndicatorRecord, Tag
 from .registration_record import RegistrationRecord
+from .pivot_record import PivotsRecord
 from .response import ValidinResponse
 from .scan import Scan
 from .utils import (
@@ -401,6 +402,82 @@ class ValidinClient:
         return ValidinResponse.from_payload(
             payload,
             record_class=CrawlRecord,
+            client=self,
+        )
+
+    def get_pivots_history(
+        self,
+        indicator: Optional[Union[Indicator, str]] = None,
+        *,
+        key: Optional[str] = None,
+        indicator_type: Optional[Union[str, IndicatorType]] = None,
+        limit: Optional[int] = None,
+        lookback: Optional[int] = None,
+        enrich: bool = False,
+    ):
+        """
+        Retrieve pivot relationships derived from host responses.
+
+        Args:
+            indicator: Indicator instance or raw value describing the pivot key.
+            key: Alternate way to pass the lookup value when no Indicator object is provided.
+            indicator_type: Optional override for the indicator type (domain/ip/hash/string).
+            limit: Maximum number of pivot records to return.
+            lookback: Restrict results to the past N days when supported.
+            enrich: When True, request Validin intel annotations.
+        """
+
+        if indicator is not None and key is not None:
+            raise ValueError("Provide indicator or key, but not both.")
+        if indicator is None and key is None:
+            raise ValueError("An indicator or key is required.")
+
+        key_value: Optional[str] = None
+        derived_type: Optional[str] = None
+        if indicator is not None:
+            if isinstance(indicator, Indicator):
+                key_value = indicator.value
+                derived_type = indicator.type.value
+                if indicator.client is None:
+                    indicator.client = self
+            else:
+                key_value = str(indicator).strip()
+        else:
+            key_value = str(key).strip() if key is not None else None
+
+        if not key_value:
+            raise ValueError("Indicator value must not be empty")
+
+        normalized_type = normalize_indicator_type(indicator_type)
+        type_value = normalized_type or derived_type
+        if type_value is None:
+            type_value = detect_indicator_type(key_value)
+
+        params: Dict[str, Any] = {}
+        if limit is not None:
+            params["limit"] = int(limit)
+        if lookback is not None:
+            params["lookback"] = int(lookback)
+
+        self._apply_enrich(params, enrich)
+
+        if type_value == IndicatorType.DOMAIN.value:
+            path = f"api/axon/domain/pivots/{key_value}"
+        elif type_value == IndicatorType.IP.value:
+            path = f"api/axon/ip/pivots/{key_value}"
+        elif type_value == IndicatorType.HASH.value:
+            path = f"api/axon/hash/pivots/{key_value}"
+        elif type_value == IndicatorType.STRING.value:
+            path = "api/axon/string/pivots2"
+            params["string"] = key_value
+        else:
+            raise ValueError("Pivots are supported only for domain, IP, hash, or string indicators")
+
+        params = {k: v for k, v in params.items() if v is not None}
+        payload = self._get(path, params=params or None)
+        return ValidinResponse.from_payload(
+            payload,
+            record_class=PivotsRecord,
             client=self,
         )
 
