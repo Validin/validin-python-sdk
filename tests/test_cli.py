@@ -310,6 +310,90 @@ def test_cli_profile_usage_human(monkeypatch, capsys, config_file):
     assert "zero" not in out
 
 
+def test_cli_live_scan_start(monkeypatch, capsys, config_file):
+    config_file.write_text(json.dumps({"api_key": "cfg", "endpoint": "https://cfg"}))
+    calls = {}
+
+    class _Client:
+        def __init__(self, endpoint, api_key):
+            calls["endpoint"] = endpoint
+            calls["api_key"] = api_key
+
+        def start_live_scan(self, **kwargs):
+            calls["kwargs"] = kwargs
+            return {"scan_id": "abc123"}
+
+    monkeypatch.setattr(cli, "ValidinClient", _Client)
+
+    exit_code = cli.main(
+        [
+            "live-scan",
+            "start",
+            "https://example.com/path",
+            "--refer",
+            "https://referrer",
+            "--user-agent",
+            "ExampleAgent/1.0",
+            "--countries",
+            "us,de",
+            "sg",
+        ]
+    )
+
+    assert exit_code == 0
+    kwargs = calls["kwargs"]
+    assert kwargs["find"] == "https://example.com/path"
+    assert kwargs["refer"] == "https://referrer"
+    assert kwargs["user_agent"] == "ExampleAgent/1.0"
+    assert kwargs["countries"] == ["US", "DE", "SG"]
+    payload = json.loads(_strip_ansi(capsys.readouterr().out.strip()))
+    assert payload["scan_id"] == "abc123"
+
+
+def test_cli_live_scan_results(monkeypatch, capsys, config_file):
+    config_file.write_text(json.dumps({"api_key": "cfg", "endpoint": "https://cfg"}))
+    calls = {}
+
+    class _Client:
+        def __init__(self, endpoint, api_key):
+            pass
+
+        def get_live_scan_results(self, scan_id):
+            calls["scan_id"] = scan_id
+            return {"status": "running", "scan_id": scan_id}
+
+    monkeypatch.setattr(cli, "ValidinClient", _Client)
+
+    exit_code = cli.main(["live-scan", "results", "scan-42"])
+
+    assert exit_code == 0
+    assert calls["scan_id"] == "scan-42"
+    payload = json.loads(_strip_ansi(capsys.readouterr().out.strip()))
+    assert payload["scan_id"] == "scan-42"
+
+
+def test_cli_live_scan_crawl(monkeypatch, capsys, config_file):
+    config_file.write_text(json.dumps({"api_key": "cfg", "endpoint": "https://cfg"}))
+    calls = {}
+
+    class _Client:
+        def __init__(self, endpoint, api_key):
+            pass
+
+        def get_live_scan_crawl(self, scan_id):
+            calls["scan_id"] = scan_id
+            return {"crawl": {"status": "ok"}, "scan_id": scan_id}
+
+    monkeypatch.setattr(cli, "ValidinClient", _Client)
+
+    exit_code = cli.main(["live-scan", "crawl", "scan-42"])
+
+    assert exit_code == 0
+    assert calls["scan_id"] == "scan-42"
+    payload = json.loads(_strip_ansi(capsys.readouterr().out.strip()))
+    assert payload["crawl"]["status"] == "ok"
+
+
 def test_cli_no_command_prints_usage(capsys):
     exit_code = cli.main([])
     assert exit_code == 0

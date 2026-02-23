@@ -28,6 +28,8 @@ CONFIG_DEFAULTS = {
     "api_key": None,
     "time_format": "iso8601",
 }
+LIVE_SCAN_DEFAULT_COUNTRIES = tuple(ValidinClient.LIVE_SCAN_DEFAULT_COUNTRIES)
+LIVE_SCAN_DEFAULT_USER_AGENT = ValidinClient.LIVE_SCAN_DEFAULT_USER_AGENT
 _VERSION_PACKAGE_NAMES = ("validin-python", "validin")
 _JSON_KEY_PATTERN = re.compile(r'(^\s*)"([^"\\]*(?:\\.[^"\\]*)*)":', re.MULTILINE)
 
@@ -471,6 +473,62 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     enrich_parser.set_defaults(handler=_handle_enrich, requires_client=True)
 
+    live_scan_parser = subparsers.add_parser(
+        "live-scan",
+        help="Start a live scan and retrieve results",
+    )
+    live_scan_sub = live_scan_parser.add_subparsers(dest="live_scan_command", required=True)
+
+    live_start = live_scan_sub.add_parser(
+        "start",
+        help="Start a live scan for a URL",
+    )
+    live_start.add_argument(
+        "url",
+        help="URL to request from live vantage points",
+    )
+    live_start.add_argument(
+        "--refer",
+        default="",
+        help="Optional Referer header to include during the scan request",
+    )
+    live_start.add_argument(
+        "--user-agent",
+        dest="user_agent",
+        default=LIVE_SCAN_DEFAULT_USER_AGENT,
+        help="Override the User-Agent header used for the live scan",
+    )
+    live_start.add_argument(
+        "--countries",
+        nargs="+",
+        metavar="COUNTRY",
+        help=(
+            "Space-separated list of ISO country codes to use "
+            f"(default: {' '.join(LIVE_SCAN_DEFAULT_COUNTRIES)})"
+        ),
+    )
+    live_start.set_defaults(handler=_handle_live_scan_start, requires_client=True)
+
+    live_results = live_scan_sub.add_parser(
+        "results",
+        help="Fetch the latest results for a live scan",
+    )
+    live_results.add_argument(
+        "scan_id",
+        help="Identifier returned from the live scan start request",
+    )
+    live_results.set_defaults(handler=_handle_live_scan_results, requires_client=True)
+
+    live_crawl = live_scan_sub.add_parser(
+        "crawl",
+        help="Fetch crawl artifacts captured during the live scan",
+    )
+    live_crawl.add_argument(
+        "scan_id",
+        help="Identifier returned from the live scan start request",
+    )
+    live_crawl.set_defaults(handler=_handle_live_scan_crawl, requires_client=True)
+
     version_parser = subparsers.add_parser(
         "version",
         help="Show installed Validin package version",
@@ -615,6 +673,24 @@ def _handle_enrich(args):
         params["indicator_type"] = args.indicator_type
     result = args.client.get_reputation(args.indicator, **params)
     return result
+
+
+def _handle_live_scan_start(args):
+    countries = _normalize_live_scan_countries(args.countries)
+    return args.client.start_live_scan(
+        find=args.url,
+        refer=args.refer or "",
+        user_agent=args.user_agent,
+        countries=countries,
+    )
+
+
+def _handle_live_scan_results(args):
+    return args.client.get_live_scan_results(args.scan_id)
+
+
+def _handle_live_scan_crawl(args):
+    return args.client.get_live_scan_crawl(args.scan_id)
 
 
 def _handle_setup_update(args) -> Dict[str, Any]:
@@ -909,6 +985,21 @@ def _print_human_profile_usage(payload: Any, *, color_enabled: bool, time_format
                 if ts_value is not None:
                     timestamp = _format_human_timestamp(ts_value, time_format)
                     print(f"  {label}: {color(timestamp, _Ansi.GREEN)}")
+
+
+def _normalize_live_scan_countries(values: Optional[Iterable[str]]) -> Optional[List[str]]:
+    if not values:
+        return None
+    normalized: List[str] = []
+    for entry in values:
+        if entry in (None, "",):
+            continue
+        parts = str(entry).split(",")
+        for part in parts:
+            code = part.strip().upper()
+            if code:
+                normalized.append(code)
+    return normalized or None
 
 
 def _safe_sum(values: Iterable[Any]) -> int:

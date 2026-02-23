@@ -21,7 +21,26 @@ from .utils import (
     normalize_timestamp,
 )
 
+_DEFAULT_LIVE_SCAN_COUNTRIES = (
+    "US",
+    "GB",
+    "CA",
+    "IN",
+    "AU",
+    "SG",
+    "DE",
+    "NL",
+)
+_DEFAULT_LIVE_SCAN_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/137.0.0.0 Safari/537.36"
+)
+
 class ValidinClient:
+    LIVE_SCAN_DEFAULT_COUNTRIES = _DEFAULT_LIVE_SCAN_COUNTRIES
+    LIVE_SCAN_DEFAULT_USER_AGENT = _DEFAULT_LIVE_SCAN_USER_AGENT
+
     def __init__(self, endpoint: str, api_key: str):
         self.endpoint = endpoint.rstrip('/')
         self.api_key = api_key
@@ -817,6 +836,63 @@ class ValidinClient:
             limited=bool(payload.get("limited", False)),
             raw=payload,
         )
+
+    def start_live_scan(
+        self,
+        *,
+        find: str,
+        refer: str = "",
+        user_agent: Optional[str] = None,
+        countries: Optional[Iterable[str]] = None,
+    ) -> Mapping[str, Any]:
+        """
+        Start a live scan for a URL and return the API response payload.
+        """
+
+        find_value = str(find).strip() if find is not None else ""
+        if not find_value:
+            raise ValueError("find must be a non-empty URL or indicator value")
+
+        if countries is None:
+            country_list = list(self.LIVE_SCAN_DEFAULT_COUNTRIES)
+        else:
+            country_list = [
+                str(code).strip().upper()
+                for code in countries
+                if code not in (None, "",) and str(code).strip()
+            ]
+            if not country_list:
+                country_list = list(self.LIVE_SCAN_DEFAULT_COUNTRIES)
+
+        payload = {
+            "find": find_value,
+            "refer": str(refer or ""),
+            "user-agent": str(user_agent or self.LIVE_SCAN_DEFAULT_USER_AGENT),
+            "countries": country_list,
+        }
+        return self._post("api/axon/live/scan/start", data=payload)
+
+    def get_live_scan_results(self, scan_id: str) -> Mapping[str, Any]:
+        """
+        Retrieve the current results payload for a previously started live scan.
+        """
+
+        scan_value = str(scan_id).strip() if scan_id is not None else ""
+        if not scan_value:
+            raise ValueError("scan_id must be provided")
+        path = f"api/axon/live/scan/results/{scan_value}"
+        return self._get(path)
+
+    def get_live_scan_crawl(self, scan_id: str) -> Mapping[str, Any]:
+        """
+        Retrieve crawl artifacts for a previously started live scan.
+        """
+
+        scan_value = str(scan_id).strip() if scan_id is not None else ""
+        if not scan_value:
+            raise ValueError("scan_id must be provided")
+        path = f"api/axon/live/scan/results/{scan_value}/crawl"
+        return self._get(path)
 
     @staticmethod
     def _normalize_excludes(value: Optional[Union[str, Iterable[str]]]) -> Optional[str]:
