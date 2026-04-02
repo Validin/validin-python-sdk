@@ -22,6 +22,7 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
+.env
 
 # --- Build & Distribution ---
 # These are generated when you run 'python -m build'

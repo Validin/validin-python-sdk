@@ -6,9 +6,9 @@ The package includes both:
 
 ## Requirements
 
-- Python `3.8+`
+- Python `3.9+`
 - A Validin API key
-- Validin API endpoint (defaults to `https://api.validin.com`)
+- Validin API endpoint (defaults to `https://app.validin.com`)
 
 ## Getting Started
 
@@ -100,7 +100,15 @@ print(scan.crawl_results(as_objects=False))  # raw crawl payload
 
 ## Examples
 
-- `examples/use_cases/example_client.py`
-  - Demonstrates a lookalike-domain triage funnel and project indicator import.
-  - Requires `VALIDIN_API_ENDPOINT`, `VALIDIN_API_KEY`, and `VALIDIN_PROJECT_ID`.
-  - Run with: `python examples/use_cases/example_client.py`
+- `examples/use_cases/sms_phishing.py`
+  - Demonstrates a lookalike-domain triage funnel and project indicator import for telecom smishing tracking.
+  - Requires `VALIDIN_API_ENDPOINT` and `VALIDIN_API_KEY` (set `PROJECT_ID` directly in the script).
+  - Run with: `python examples/use_cases/sms_phishing.py`
+- `examples/use_cases/pandas_bulk_enrichment.py`
+  - Demonstrates bulk domain enrichment using `ValidinResponse.to_dataframe(schema="dns")` and pandas DataFrame construction.
+  - Requires `VALIDIN_API_ENDPOINT` and `VALIDIN_API_KEY`.
+  - Run with: `python examples/use_cases/pandas_bulk_enrichment.py`
+- `examples/use_cases/project_indicator_pivot_counts.py`
+  - Demonstrates project-indicator pivot analysis across DNS/extra/PTR/pivots/certificates/registration using `to_dataframe(...)`.
+  - Requires `VALIDIN_API_ENDPOINT` and `VALIDIN_API_KEY` (set `PROJECT_ID` directly in the script).
+  - Run with: `python examples/use_cases/project_indicator_pivot_counts.py`
