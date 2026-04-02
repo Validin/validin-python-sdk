@@ -10,7 +10,6 @@ This example performs a triage funnel:
 Required environment variables:
 - `VALIDIN_API_ENDPOINT`
 - `VALIDIN_API_KEY`
-- `VALIDIN_PROJECT_ID`
 """
 
 import os
@@ -21,6 +20,7 @@ from validin.indicator import IndicatorType
 
 TARGET_REGISTRAR = "Gname.com Pte. Ltd."
 LOOKALIKE_PATTERN = re.compile(r"^(t-mobile|att|verizon)\.([a-z]{5,6})\.(icu|cc)$")
+PROJECT_ID = ""
 
 
 def _required_env(name: str) -> str:
@@ -39,7 +39,9 @@ def _pct(numerator: int, denominator: int) -> str:
 def main() -> int:
     endpoint = _required_env("VALIDIN_API_ENDPOINT")
     api_key = _required_env("VALIDIN_API_KEY")
-    project_id = _required_env("VALIDIN_PROJECT_ID")
+    project_id = PROJECT_ID.strip()
+    if not project_id:
+        raise ValueError("Set PROJECT_ID in this script before running.")
     client = ValidinClient(endpoint=endpoint, api_key=api_key)
 
     lookalikes = client.get_lookalikes(

@@ -20,7 +20,7 @@ from .response import ValidinResponse
 from .indicator import Indicator, IndicatorType
 
 
-DEFAULT_ENDPOINT = "https://api.validin.com"
+DEFAULT_ENDPOINT = "https://app.validin.com"
 CONFIG_FILENAME = "config.json"
 SETUP_VIEW_FLAG = "__validin_setup_view__"
 CONFIG_DEFAULTS = {
