@@ -8,7 +8,7 @@ The package includes both:
 
 - Python `3.8+`
 - A Validin API key
-- Validin API endpoint (defaults to `https://api.validin.com`)
+- Validin API endpoint (defaults to `https://app.validin.com`)
 
 ## Getting Started
 
