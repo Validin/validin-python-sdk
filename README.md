@@ -1,114 +1,335 @@
-# Validin CLI & Python SDK
+# Validin Python SDK
 
-The package includes both:
-- A Python SDK (`validin.client.ValidinClient`)
-- A CLI (`validin`) for common API workflows
+A Python SDK for the Validin API, designed to enable large-scale monitoring and enrichment workflows.
 
 ## Requirements
 
-- Python `3.9+`
+- Python 3.9+
 - A Validin API key
-- Validin API endpoint (defaults to `https://app.validin.com`)
 
-## Getting Started
+## Installation
 
-1. Install from this repository:
-
-   ```bash
-   pip install .
-   ```
-
-2. Configure the CLI once:
-
-   ```bash
-   validin setup update --api-key <YOUR_KEY> [--endpoint <YOUR_VALIDIN_ENDPOINT>]
-   ```
-
-3. Verify connectivity:
-
-   ```bash
-   validin ping
-   ```
-
-4. Confirm your config and installed version:
-
-   ```bash
-   validin setup view
-   validin version
-   ```
-
-Notes:
-- Default config path is `~/.config/validin/config.json`.
-- Override config path with `VALIDIN_CONFIG_FILE`.
-- Override credentials/endpoints per command with `--api-key` / `--endpoint` or env vars `VALIDIN_API_KEY` / `VALIDIN_API_ENDPOINT`.
-
-## CLI Command Overview
-
-- `validin setup update [--endpoint ...] [--api-key ...] [--time-format iso8601|epoch]`
-- `validin setup view`
-- `validin ping`
-- `validin profile-usage [-H]`
-- `validin enrich <indicator> [--indicator-type domain|ip] [-H]`
-- `validin search dns <indicator> [--indicator-type ...] [--limit N] [--lookback N] [--first-seen ...] [--last-seen ...] [--exclude-nx] [--categories ...] [--enrich] [-L|-H]`
-- `validin search extra <indicator> [same options as dns]`
-- `validin search ptr <indicator>`
-- `validin search subdomains <domain> [--limit N] [--enrich] [-L|-H]`
-- `validin lookalikes <target> [--limit N] [--lookback N] [--depth labels|subdomains|fqdns] [--similarity 1-4] [-L|-H]`
-
-Run `validin` or `validin <command> --help` for full usage details.
-
-## SDK Quick Start
-
-```python
-from validin.client import ValidinClient
-
-client = ValidinClient(
-    endpoint="https://app.validin.com",
-    api_key="YOUR_API_KEY",
-)
-
-print(client.ping())
-print(client.get_reputation("example.com"))
-dns = client.get_dns_history("example.com", limit=5, enrich=True)
-print(dns.to_dict())
-```
-
-## Live Scan (SDK)
-
-`ValidinClient.start_live_scan(target, overrides=None)` and `ValidinClient.scan(target, overrides=None, ...)` support:
-
-- `target`: domain, IP, URL, `Indicator`, or full API payload mapping.
-- `overrides`: optional mapping for default scan options.
-
-`overrides` shape:
-
-```python
-{
-  "countries": ["US", "GB"],          # optional; omitted/empty lets API choose
-  "refer": "",                        # optional; defaults to ""
-  "user_agent": "Mozilla/5.0 ...",    # optional; maps to API field "user-agent"
-}
+```bash
+pip install validin-sdk
 ```
 
 ```python
-scan = client.start_live_scan("example.com")
-scan = client.scan("https://example.com/path", {"countries": ["US"]})
-print(scan.raw)                          # final status payload
-print(scan.crawl_results())              # parsed Crawl objects
-print(scan.crawl_results(as_objects=False))  # raw crawl payload
+from validin_sdk import Client
 ```
+
+## Configuration
+
+The client requires an API key. The simplest approach is to set environment variables:
+
+```bash
+export VALIDIN_API_KEY="your-api-key"
+```
+
+Enterprise users must also set their endpoint:
+
+```bash
+export VALIDIN_BASE_URL="https://your-enterprise-endpoint.example.com"
+```
+
+You can also pass these directly to the client:
+
+```python
+from validin_sdk import Client
+
+client = Client(api_key="your-api-key", base_url="https://your-enterprise-endpoint.example.com")
+```
+
+If `base_url` is not provided, the client defaults to `https://app.validin.com`.
+
+## Quick Start
+
+Monitor a DNS TXT record query and add new results to a project:
+
+```python
+from validin_sdk import Client
+
+client = Client()
+
+results = client.extra_history("anthropic-domain-verification*", lookback=1)
+client.add_to_project("YOUR_PROJECT_ID", results.values)
+```
+
+For more advanced workflows, see the [`examples/`](examples/) directory.
+
+## Core Concepts
+
+### Indicators
+
+An `Indicator` represents a queryable entity: a domain, IP address, hash, or raw string. The SDK automatically infers the type from a string, so you can pass raw strings directly to any client method:
+
+```python
+client.dns_history("example.com")       # inferred as domain
+client.dns_history("1.1.1.1")           # inferred as IP
+client.extra_history("some-txt-value*") # inferred as string (wildcard)
+```
+
+### ResultSet
+
+A `ResultSet` is the container returned by every query method. It provides:
+
+- **Iteration** — loop over individual records (`for record in results`)
+- `.keys` — deduplicated list of `Indicator` objects from each record (the domains/IPs represented)
+- `.keys_str` — string values of `.keys`
+- `.values` — deduplicated list of record values
+- `.to_rows()` — convert all records to a list of dictionaries
+- `.aggregate()` — flatten nested bulk results into a single deduplicated ResultSet
+
+### Records
+
+Each query method returns a `ResultSet` containing typed record objects. Available record types:
+
+- `DNSRecord`
+- `HostResponseRecord`
+- `EnrichedIndicator` (from reputation lookups)
+- `AnnotationRecord` (nested inside `EnrichedIndicator`)
+- `LookalikeRecord`
+- `RegistrationRecord`
+- `YaraMatchRecord`
+- `Content`
+
+### Enriched Indicators
+
+An `EnrichedIndicator` is a subclass of `Indicator` that carries reputation and annotation data directly on the indicator itself. You encounter enriched indicators in two places:
+
+**1. Enrichment lookups** — `client.enrich()` returns a `ResultSet` where each record is an `EnrichedIndicator` with `score`, `verdict`, and `annotations`:
+
+```python
+results = client.enrich("example.com")
+enriched = results[0]
+
+print(enriched.value)        # "example.com"
+print(enriched.score)        # 0
+print(enriched.verdict)      # "benign"
+print(enriched.annotations)  # tuple of AnnotationRecord objects
+print(enriched.to_rows())    # annotations flattened to list of dicts
+```
+
+For bulk enrichment, use `.keys` to iterate the `EnrichedIndicator` objects:
+
+```python
+results = client.enrich(["example.com", "1.1.1.1", "google.com"])
+for enriched in results.keys:
+    print(f"{enriched.value}: score={enriched.score}, verdict={enriched.verdict}")
+    print(enriched.to_rows())
+```
+
+**2. History queries with `annotate=True`** — When you pass `annotate=True` to `dns_history()`, `extra_history()`, `host_responses()`, or `registration_history()`, the `key` and `value` fields on returned records are upgraded from plain `Indicator` to `EnrichedIndicator` when the API provides intel data:
+
+```python
+results = client.dns_history("example.com", annotate=True)
+for record in results:
+    if isinstance(record.value, EnrichedIndicator):
+        print(f"{record.value.value} has {len(record.value.annotations)} annotations")
+        print(record.value.informational)
+```
+
+Since `EnrichedIndicator` is a subclass of `Indicator`, enriched indicators work everywhere a plain indicator does — you can pass them directly to `add_to_project()`, use them as input to other queries, or access `.value` and `.type` as usual.
+
+### Bulk Queries and Aggregation
+
+Any method that supports bulk queries can also accept a list of indicators instead of a single value:
+
+```python
+results = client.enrich(["example.com", "1.1.1.1", "google.com"])
+```
+
+When you pass a list, the SDK:
+
+- Rate-limits requests to 5 queries/second
+- Retries transient failures (408, 429, 500, 502, 503, 504) with exponential backoff
+- Silently skips 404 responses
+
+The returned `ResultSet` contains one child `ResultSet` per indicator. To flatten all results into a single deduplicated list, call `.aggregate()`:
+
+```python
+results = client.dns_history(["example.com", "google.com", "cloudflare.com"])
+
+# Iterate per-indicator results
+for child_result_set in results:
+    print(child_result_set.query_key, len(child_result_set))
+
+# Or flatten into one deduplicated set
+all_records = results.aggregate()
+print(all_records.to_rows())
+```
+
+## Available Methods
+
+### `client.dns_history(indicator)`
+
+DNS record history for a domain, IP, or string.
+
+
+| Indicator Type | API Route                              |
+| -------------- | -------------------------------------- |
+| Domain         | `/api/axon/domain/dns/history/:domain` |
+| IP             | `/api/axon/ip/dns/history/:ip`         |
+| String         | `/api/axon/string/dns/history`         |
+
+
+Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`, `wildcard`, `categories_include`, `exclude_nx`.
+
+---
+
+### `client.extra_history(indicator)`
+
+Extended DNS record history (TXT, SPF, etc.) for a domain, IP, or string.
+
+
+| Indicator Type | API Route                            |
+| -------------- | ------------------------------------ |
+| Domain         | `/api/axon/domain/dns/extra/:domain` |
+| IP             | `/api/axon/ip/dns/extra/:ip`         |
+| String         | `/api/axon/string/dns/extra2`        |
+
+
+Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`, `wildcard`, `categories_include`, `exclude_nx`.
+
+---
+
+### `client.host_responses(indicator)`
+
+HTTP crawl/response history for a domain, IP, hash, or string.
+
+
+| Indicator Type | API Route                                |
+| -------------- | ---------------------------------------- |
+| Domain         | `/api/axon/domain/crawl/history/:domain` |
+| IP             | `/api/axon/ip/crawl/history/:ip`         |
+| Hash           | `/api/axon/hash/crawl/history/:hash`     |
+| String         | `/api/axon/string/crawl/history`         |
+
+
+Supports bulk queries. Options: `limit`, `lookback`, `annotate`.
+
+---
+
+### `client.enrich(indicator)`
+
+Enrich a domain or IP with reputation score, verdict, and annotations. Returns a `ResultSet` of `EnrichedIndicator` objects (one per queried indicator), each carrying `score`, `verdict`, `annotations`, and `informational` fields.
+
+Also available as `client.reputation()` (alias).
+
+
+| Indicator Type | API Route                                   |
+| -------------- | ------------------------------------------- |
+| Domain         | `/api/axon/domain/reputation/quick/:domain` |
+| IP             | `/api/axon/ip/reputation/quick/:ip`         |
+
+
+Supports bulk queries. No additional options.
+
+---
+
+### `client.lookalikes(target)`
+
+Find newly registered lookalike domains matching a domain or regex pattern.
+
+
+| Target Type | API Route                       |
+| ----------- | ------------------------------- |
+| Domain      | `/api/lookalike/domain/:domain` |
+| Regex       | `/api/lookalike/regex`          |
+
+
+Does not support bulk queries. Options: `exclude`, `limit` (1–250), `lookback` (1–90 days), `depth` (`labels`, `subdomains`, `fqdns`), `similarity` (0–4, domain targets only).
+
+Regex targets can be passed as a compiled `re.Pattern` or a slash-delimited string:
+
+```python
+client.lookalikes("/^(t-mobile|att|verizon)\.([a-z]{5,6})\.(icu|cc)$/")
+```
+
+---
+
+### `client.registration_history(indicator)`
+
+WHOIS/RDAP registration history for a domain or string.
+
+
+| Indicator Type | API Route                                       |
+| -------------- | ----------------------------------------------- |
+| Domain         | `/api/axon/domain/registration/history/:domain` |
+| String         | `/api/axon/string/registration/history2`        |
+
+
+Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`, `wildcard`, `include_fields`.
+
+---
+
+### `client.yara_matches(project_id, rule_id)`
+
+Fetch YARA rule match results from a project. Auto-paginates all results by default.
+
+
+| API Route                                              |
+| ------------------------------------------------------ |
+| `/api/project/:project_id/yara/rules/:rule_id/matches` |
+
+
+Does not support bulk queries. Options: `page`, `page_size` (provide both for manual pagination), `include_html`, `first_seen`, `last_seen`.
+
+---
+
+### `client.fetch_content(indicator)`
+
+Fetch stored HTML content by body hash.
+
+
+| API Route                                |
+| ---------------------------------------- |
+| `/api/axon/hash/content/html/sha1/:hash` |
+
+
+Supports bulk queries. Accepts a hash string, `Indicator`, or `HostResponse` object with a `body_hash`.
+
+---
+
+### `client.add_to_project(project_id, indicators)`
+
+Add indicators to a Validin project.
+
+
+| API Route                                 |
+| ----------------------------------------- |
+| `/api/project/:project_id/indicators/add` |
+
+
+Accepts a single indicator or a list. Options: `note`, `tags`.
 
 ## Examples
 
-- `examples/use_cases/sms_phishing.py`
-  - Demonstrates a lookalike-domain triage funnel and project indicator import for telecom smishing tracking.
-  - Requires `VALIDIN_API_ENDPOINT` and `VALIDIN_API_KEY` (set `PROJECT_ID` directly in the script).
-  - Run with: `python examples/use_cases/sms_phishing.py`
-- `examples/use_cases/pandas_bulk_enrichment.py`
-  - Demonstrates bulk domain enrichment using `ValidinResponse.to_dataframe(schema="dns")` and pandas DataFrame construction.
-  - Requires `VALIDIN_API_ENDPOINT` and `VALIDIN_API_KEY`.
-  - Run with: `python examples/use_cases/pandas_bulk_enrichment.py`
-- `examples/use_cases/project_indicator_pivot_counts.py`
-  - Demonstrates project-indicator pivot analysis across DNS/extra/PTR/pivots/certificates/registration using `to_dataframe(...)`.
-  - Requires `VALIDIN_API_ENDPOINT` and `VALIDIN_API_KEY` (set `PROJECT_ID` directly in the script).
-  - Run with: `python examples/use_cases/project_indicator_pivot_counts.py`
+Example scripts are in the `examples/` directory:
+
+- `**lookalike_monitor.py**` — Regex lookalike search for telecom smishing domains, filter by registrar, add to project.
+- `**dns_txt_record_monitor.py**` — Monitor a DNS TXT record wildcard query and add results to a project.
+- `**bulk_indicator_enrichment.py**` — Bulk enrichment lookup across multiple indicators.
+- `**ingest_yara_matches.py**` — Fetch all YARA rule matches for a project and print aggregated results.
+- `**sample_host_responses.py**` — Bulk host response history with HTML content download.
+
+## Error Handling
+
+The SDK raises `ApiError` for HTTP failures and `ValidinError` as a base exception class:
+
+```python
+from validin_sdk import Client
+from validin_sdk.errors import ApiError, ValidinError
+
+client = Client()
+
+try:
+    results = client.dns_history("example.com")
+except ApiError as e:
+    print(f"HTTP {e.status_code}: {e.message}")
+except ValidinError as e:
+    print(f"SDK error: {e}")
+```
+
+## License
+
+MIT
