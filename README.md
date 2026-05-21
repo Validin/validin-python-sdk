@@ -330,6 +330,98 @@ except ValidinError as e:
     print(f"SDK error: {e}")
 ```
 
+## API Coverage
+
+The SDK currently covers **18 of 76** API endpoints.
+
+| Status | Method | Endpoint | Summary | SDK Method |
+|:------:|:------:|----------|---------|------------|
+| | | **Bulk** | | |
+| ❌ | POST | `/api/axon/bulk/osint/context` | Bulk OSINT Context | |
+| | | **Domain** | | |
+| ❌ | GET | `/api/axon/domain/certificates/{domain}` | Domain Certificates | |
+| ✅ | GET | `/api/axon/domain/crawl/history/{domain}` | Domain Crawl History | `host_responses()` |
+| ✅ | GET | `/api/axon/domain/dns/extra/{domain}` | Domain DNS Extra | `extra_history()` |
+| ✅ | GET | `/api/axon/domain/dns/history/{domain}` | Domain DNS History | `dns_history()` |
+| ❌ | GET | `/api/axon/domain/dns/history/{domain}/A` | Domain DNS History - A | |
+| ❌ | GET | `/api/axon/domain/dns/history/{domain}/AAAA` | Domain DNS History - AAAA | |
+| ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS` | Domain DNS History - NS | |
+| ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS_FOR` | Domain DNS History - NS_FOR | |
+| ❌ | GET | `/api/axon/domain/dns/hostname/{domain}` | Domain DNS Hostname | |
+| ❌ | GET | `/api/axon/domain/osint/history/{domain}` | Domain OSINT History | |
+| ❌ | GET | `/api/axon/domain/pivots/{domain}` | Domain Pivots | |
+| ❌ | GET | `/api/axon/domain/pivots/{domain}/{category}` | Domain Pivots - Category | |
+| ✅ | GET | `/api/axon/domain/registration/history/{domain}` | Domain Registration History | `registration_history()` |
+| ❌ | GET | `/api/axon/domain/registration/live/{domain}` | Domain Registration Live | |
+| ✅ | GET | `/api/axon/domain/reputation/quick/{domain}` | Domain Reputation Quick | `enrich()` |
+| ❌ | GET | `/api/axon/domain/subdomains/{domain}` | Domain Subdomains | |
+| ✅ | GET | `/api/lookalike/domain/{domain}` | Lookalike Domain | `lookalikes()` |
+| ✅ | GET | `/api/lookalike/regex` | Lookalike Regex | `lookalikes()` |
+| ❌ | GET | `/api/v2/domain/combined/connections/{domain}` | V2 Domain Combined Connections | |
+| | | **Hash** | | |
+| ❌ | GET | `/api/axon/hash/content/certificate/sha1/{hash}` | Hash Content Certificate (SHA1) | |
+| ❌ | GET | `/api/axon/hash/content/favicon/md5/{hash}` | Hash Content Favicon (MD5) | |
+| ✅ | GET | `/api/axon/hash/content/html/sha1/{hash}` | Hash Content HTML (SHA1) | `fetch_content()` |
+| ✅ | GET | `/api/axon/hash/crawl/history/{hash}` | Hash Crawl History | `host_responses()` |
+| ❌ | GET | `/api/axon/hash/pivots/{hash}` | Hash Pivots | |
+| ❌ | GET | `/api/axon/hash/pivots/{hash}/{category}` | Hash Pivots - Category | |
+| | | **IP** | | |
+| ✅ | GET | `/api/axon/ip/crawl/history/{ip}` | IP Crawl History | `host_responses()` |
+| ❌ | GET | `/api/axon/ip/crawl/history/{ip}/{cidr}` | IP Crawl History - (CIDR) | |
+| ✅ | GET | `/api/axon/ip/dns/extra/{ip}` | IP DNS Extra | `extra_history()` |
+| ❌ | GET | `/api/axon/ip/dns/extra/{ip}/{cidr}` | IP DNS Extra - (CIDR) | |
+| ✅ | GET | `/api/axon/ip/dns/history/{ip}` | IP DNS History | `dns_history()` |
+| ❌ | GET | `/api/axon/ip/dns/history/{ip}/{cidr}` | IP DNS History - (CIDR) | |
+| ❌ | GET | `/api/axon/ip/dns/hostname/{ip}` | IP DNS Hostname | |
+| ❌ | GET | `/api/axon/ip/dns/hostname/{ip}/{cidr}` | IP DNS Hostname - (CIDR) | |
+| ❌ | GET | `/api/axon/ip/osint/history/{ip}` | IP OSINT History | |
+| ❌ | GET | `/api/axon/ip/osint/history/{ip}/{cidr}` | IP OSINT History - (CIDR) | |
+| ❌ | GET | `/api/axon/ip/pivots/{ip}` | IP Pivots | |
+| ❌ | GET | `/api/axon/ip/pivots/{ip}/{cidr}` | IP Pivots - (CIDR) | |
+| ❌ | GET | `/api/axon/ip/pivots2/{ip}/{category}` | IP Pivots - Category | |
+| ✅ | GET | `/api/axon/ip/reputation/quick/{ip}` | IP Reputation Quick | `enrich()` |
+| | | **Projects** | | |
+| ❌ | GET | `/api/project/list` | Project List | |
+| ❌ | GET | `/api/project/{project_id}` | Project Details | |
+| ❌ | GET | `/api/project/{project_id}/alerts/dates` | Project - List Dates that have Alerts | |
+| ❌ | GET | `/api/project/{project_id}/alerts/latest` | Project - Latest Alerts | |
+| ❌ | GET | `/api/project/{project_id}/alerts/{date}` | Project - Alerts for Date | |
+| ❌ | GET | `/api/project/{project_id}/indicators` | Project - List Indicators | |
+| ✅ | POST | `/api/project/{project_id}/indicators/add` | Project - Add Indicators | `add_to_project()` |
+| ❌ | POST | `/api/project/{project_id}/indicators/add_note` | Project - Add Note to Indicators | |
+| ❌ | POST | `/api/project/{project_id}/indicators/delete` | Project - Delete Indicators | |
+| ❌ | POST | `/api/project/{project_id}/indicators/tags/add` | Project - Add Tags to Indicators | |
+| ❌ | POST | `/api/project/{project_id}/indicators/tags/delete` | Project - Delete Tags from Indicators | |
+| ❌ | GET | `/api/project/{project_id}/scans` | Project - List Scans | |
+| ❌ | GET | `/api/project/{project_id}/yara/rules` | Project - List Yara Rules | |
+| ✅ | GET | `/api/project/{project_id}/yara/rules/{rule_id}/matches` | Project - List Matches for YARA rule | `yara_matches()` |
+| | | **Scans** | | |
+| ❌ | GET | `/api/axon/live/scan/results/{scan_id}` | Live Scan Results | |
+| ❌ | GET | `/api/axon/live/scan/results/{scan_id}/crawl` | Live Scan Results - Crawl | |
+| ❌ | POST | `/api/axon/live/scan/start` | Live Scan Start | |
+| | | **String** | | |
+| ✅ | GET | `/api/axon/string/dns/extra2` | String DNS Extra History | `extra_history()` |
+| ✅ | GET | `/api/axon/string/dns/history` | String DNS History | `dns_history()` |
+| ❌ | GET | `/api/axon/string/pivots2` | String Pivots | |
+| ❌ | GET | `/api/axon/string/pivots2/{category}` | String Pivots - Category | |
+| ✅ | GET | `/api/axon/string/registration/history2` | String Registration History | `registration_history()` |
+| ❌ | GET | `/api/axon/string/registration/history2/{field}` | String Registration History - Category | |
+| | | **Threats** | | |
+| ❌ | GET | `/api/threat/group/{threat_key}/indicators` | Threat Group - List Indicators | |
+| ❌ | GET | `/api/threat/group/{threat_key}/reports` | Threat Group - List Reports | |
+| ❌ | GET | `/api/threat/group/{threat_key}/summary` | Threat Group - Summary | |
+| ❌ | GET | `/api/threat/indicators/recent` | Recent Threat Indicators | |
+| ❌ | GET | `/api/threat/names` | Threat Names | |
+| ❌ | GET | `/api/threat/reports/recent` | Recent Threat Reports | |
+| | | **Utilities** | | |
+| ❌ | GET | `/api/axon/advanced/query` | Advanced Query | |
+| ❌ | POST | `/api/axon/submissions/domains` | Submissions Domains | |
+| ❌ | GET | `/api/paths` | Paths | |
+| ❌ | GET | `/api/ping` | Ping | |
+| ❌ | GET | `/api/profile/token` | Profile Token | |
+| ❌ | GET | `/api/profile/usage` | Profile Usage | |
+| ❌ | GET | `/api/profile/usage/daily` | Profile Usage Daily | |
+
 ## License
 
 MIT
