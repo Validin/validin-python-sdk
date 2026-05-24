@@ -1,6 +1,7 @@
 """Minimal Validin SDK surface for DNS history, host responses, and enrichment."""
 
 from .annotation_record import AnnotationRecord
+from .certificate_record import CertificateObservation, CertificateRecord
 from .client import Client, ValidinClient
 from .enriched_indicator import EnrichedIndicator
 from .content import Content, ContentIndicator, ContentResource
@@ -17,6 +18,8 @@ from .yara_match_record import YaraMatchRecord
 __all__ = [
     "AnnotationRecord",
     "ApiError",
+    "CertificateObservation",
+    "CertificateRecord",
     "Client",
     "Content",
     "ContentIndicator",

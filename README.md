@@ -84,6 +84,7 @@ A `ResultSet` is the container returned by every query method. It provides:
 Each query method returns a `ResultSet` containing typed record objects. Available record types:
 
 - `DNSRecord`
+- `CertificateRecord`
 - `HostResponseRecord`
 - `EnrichedIndicator` (from reputation lookups)
 - `AnnotationRecord` (nested inside `EnrichedIndicator`)
@@ -247,6 +248,35 @@ client.lookalikes("/^(t-mobile|att|verizon)\.([a-z]{5,6})\.(icu|cc)$/")
 
 ---
 
+### `client.certificates(indicator)`
+
+Historic certificate transparency matches for a domain.
+
+
+| Indicator Type | API Route                              |
+| -------------- | -------------------------------------- |
+| Domain         | `/api/axon/domain/certificates/:domain` |
+
+
+Does not support bulk queries. Options: `wildcard`, `limit` (1–20000), `first_seen`, `last_seen`, `lookback`, `time_format` (`unix` or `iso`).
+
+---
+
+### `client.ptr_history(indicator)`
+
+Historic PTR/hostname records for a domain or IP.
+
+
+| Indicator Type | API Route                              |
+| -------------- | -------------------------------------- |
+| Domain         | `/api/axon/domain/dns/hostname/:domain` |
+| IP             | `/api/axon/ip/dns/hostname/:ip`         |
+
+
+Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`, `time_format` (`unix` or `iso`), and `wildcard` for domain queries only.
+
+---
+
 ### `client.registration_history(indicator)`
 
 WHOIS/RDAP registration history for a domain or string.
@@ -332,14 +362,14 @@ except ValidinError as e:
 
 ## API Coverage
 
-The SDK currently covers **18 of 76** API endpoints.
+The SDK currently covers **21 of 76** API endpoints.
 
 | Status | Method | Endpoint | Summary | SDK Method |
 |:------:|:------:|----------|---------|------------|
 | | | **Bulk** | | |
 | ❌ | POST | `/api/axon/bulk/osint/context` | Bulk OSINT Context | |
 | | | **Domain** | | |
-| ❌ | GET | `/api/axon/domain/certificates/{domain}` | Domain Certificates | |
+| ✅ | GET | `/api/axon/domain/certificates/{domain}` | Domain Certificates | `certificates()` |
 | ✅ | GET | `/api/axon/domain/crawl/history/{domain}` | Domain Crawl History | `host_responses()` |
 | ✅ | GET | `/api/axon/domain/dns/extra/{domain}` | Domain DNS Extra | `extra_history()` |
 | ✅ | GET | `/api/axon/domain/dns/history/{domain}` | Domain DNS History | `dns_history()` |
@@ -347,7 +377,7 @@ The SDK currently covers **18 of 76** API endpoints.
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/AAAA` | Domain DNS History - AAAA | |
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS` | Domain DNS History - NS | |
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS_FOR` | Domain DNS History - NS_FOR | |
-| ❌ | GET | `/api/axon/domain/dns/hostname/{domain}` | Domain DNS Hostname | |
+| ✅ | GET | `/api/axon/domain/dns/hostname/{domain}` | Domain DNS Hostname | `ptr_history()` |
 | ❌ | GET | `/api/axon/domain/osint/history/{domain}` | Domain OSINT History | |
 | ❌ | GET | `/api/axon/domain/pivots/{domain}` | Domain Pivots | |
 | ❌ | GET | `/api/axon/domain/pivots/{domain}/{category}` | Domain Pivots - Category | |
@@ -372,7 +402,7 @@ The SDK currently covers **18 of 76** API endpoints.
 | ❌ | GET | `/api/axon/ip/dns/extra/{ip}/{cidr}` | IP DNS Extra - (CIDR) | |
 | ✅ | GET | `/api/axon/ip/dns/history/{ip}` | IP DNS History | `dns_history()` |
 | ❌ | GET | `/api/axon/ip/dns/history/{ip}/{cidr}` | IP DNS History - (CIDR) | |
-| ❌ | GET | `/api/axon/ip/dns/hostname/{ip}` | IP DNS Hostname | |
+| ✅ | GET | `/api/axon/ip/dns/hostname/{ip}` | IP DNS Hostname | `ptr_history()` |
 | ❌ | GET | `/api/axon/ip/dns/hostname/{ip}/{cidr}` | IP DNS Hostname - (CIDR) | |
 | ❌ | GET | `/api/axon/ip/osint/history/{ip}` | IP OSINT History | |
 | ❌ | GET | `/api/axon/ip/osint/history/{ip}/{cidr}` | IP OSINT History - (CIDR) | |
