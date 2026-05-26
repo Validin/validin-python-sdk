@@ -1,0 +1,50 @@
+# --- Python Bytecode & Cache ---
+__pycache__/
+*.py[cod]
+*$py.class
+uv.lock
+
+# --- Environments & Dependencies ---
+.venv/
+venv/
+env/
+bin/
+lib/
+develop-eggs/
+downloads/
+eggs/
+.installed.cfg
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.env
+
+# --- Build & Distribution ---
+# These are generated when you run 'python -m build'
+build/
+dist/
+
+# --- Unit Test / Coverage Reports ---
+htmlcov/
+.tox/
+.nosetcripts/
+.pytest_cache/
+.cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.coverage
+.coverage.*
+
+# --- IDEs & OS Specific ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
