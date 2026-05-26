@@ -8,7 +8,7 @@ to build YARA rules against.
 
 import os
 import random
-from validin_sdk import Client
+from validin import Client
 
 client = Client()
 ips = [

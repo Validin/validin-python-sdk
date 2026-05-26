@@ -14,7 +14,7 @@ pip install validin-sdk
 ```
 
 ```python
-from validin_sdk import Client
+from validin import Client
 ```
 
 ## Configuration
@@ -34,7 +34,7 @@ export VALIDIN_BASE_URL="https://your-enterprise-endpoint.example.com"
 You can also pass these directly to the client:
 
 ```python
-from validin_sdk import Client
+from validin import Client
 
 client = Client(api_key="your-api-key", base_url="https://your-enterprise-endpoint.example.com")
 ```
@@ -46,7 +46,7 @@ If `base_url` is not provided, the client defaults to `https://app.validin.com`.
 Monitor a DNS TXT record query and add new results to a project:
 
 ```python
-from validin_sdk import Client
+from validin import Client
 
 client = Client()
 
@@ -84,7 +84,9 @@ A `ResultSet` is the container returned by every query method. It provides:
 Each query method returns a `ResultSet` containing typed record objects. Available record types:
 
 - `DNSRecord`
+- `CertificateRecord`
 - `HostResponseRecord`
+- `ScanRecord`
 - `EnrichedIndicator` (from reputation lookups)
 - `AnnotationRecord` (nested inside `EnrichedIndicator`)
 - `LookalikeRecord`
@@ -247,6 +249,77 @@ client.lookalikes("/^(t-mobile|att|verizon)\.([a-z]{5,6})\.(icu|cc)$/")
 
 ---
 
+### `client.certificates(indicator)`
+
+Historic certificate transparency matches for a domain.
+
+
+| Indicator Type | API Route                              |
+| -------------- | -------------------------------------- |
+| Domain         | `/api/axon/domain/certificates/:domain` |
+
+
+Does not support bulk queries. Options: `wildcard`, `limit` (1–20000), `first_seen`, `last_seen`, `lookback`, `time_format` (`unix` or `iso`).
+
+---
+
+### `client.ptr_history(indicator)`
+
+Historic PTR/hostname records for a domain or IP.
+
+
+| Indicator Type | API Route                              |
+| -------------- | -------------------------------------- |
+| Domain         | `/api/axon/domain/dns/hostname/:domain` |
+| IP             | `/api/axon/ip/dns/hostname/:ip`         |
+
+
+Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`, `time_format` (`unix` or `iso`), and `wildcard` for domain queries only.
+
+---
+
+### `client.start_scan(find)`
+
+Start an enterprise live HTTP/S scan and return a `ScanJob`.
+
+
+| API Route                      |
+| ----------------------------- |
+| `/api/axon/live/scan/start`   |
+
+
+Does not support bulk queries. Options: `countries`, `refer`, `user_agent`.
+
+---
+
+### `client.get_scan(scan_id)`
+
+Fetch live scan status and return a `ScanJob`.
+
+
+| API Route                                  |
+| ------------------------------------------ |
+| `/api/axon/live/scan/results/:scan_id`     |
+
+
+Does not support bulk queries.
+
+---
+
+### `client.scan(find)`
+
+Convenience wrapper around `start_scan()`. By default it waits for completion and returns a `ResultSet` of `ScanRecord` objects. Pass `wait=False` to get a `ScanJob` immediately.
+
+
+| API Route                                             |
+| ----------------------------------------------------- |
+| `/api/axon/live/scan/start` -> poll results -> crawl  |
+
+
+Options: `countries`, `refer`, `user_agent`, `wait`, `poll_interval`, `timeout`.
+
+---
+
 ### `client.registration_history(indicator)`
 
 WHOIS/RDAP registration history for a domain or string.
@@ -317,7 +390,7 @@ Example scripts are in the `examples/` directory:
 The SDK raises `ApiError` for HTTP failures and `ValidinError` as a base exception class:
 
 ```python
-from validin_sdk import Client
+from validin import Client
 from validin_sdk.errors import ApiError, ValidinError
 
 client = Client()
@@ -332,14 +405,14 @@ except ValidinError as e:
 
 ## API Coverage
 
-The SDK currently covers **18 of 76** API endpoints.
+The SDK currently covers **24 of 76** API endpoints.
 
 | Status | Method | Endpoint | Summary | SDK Method |
 |:------:|:------:|----------|---------|------------|
 | | | **Bulk** | | |
 | ❌ | POST | `/api/axon/bulk/osint/context` | Bulk OSINT Context | |
 | | | **Domain** | | |
-| ❌ | GET | `/api/axon/domain/certificates/{domain}` | Domain Certificates | |
+| ✅ | GET | `/api/axon/domain/certificates/{domain}` | Domain Certificates | `certificates()` |
 | ✅ | GET | `/api/axon/domain/crawl/history/{domain}` | Domain Crawl History | `host_responses()` |
 | ✅ | GET | `/api/axon/domain/dns/extra/{domain}` | Domain DNS Extra | `extra_history()` |
 | ✅ | GET | `/api/axon/domain/dns/history/{domain}` | Domain DNS History | `dns_history()` |
@@ -347,7 +420,7 @@ The SDK currently covers **18 of 76** API endpoints.
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/AAAA` | Domain DNS History - AAAA | |
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS` | Domain DNS History - NS | |
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS_FOR` | Domain DNS History - NS_FOR | |
-| ❌ | GET | `/api/axon/domain/dns/hostname/{domain}` | Domain DNS Hostname | |
+| ✅ | GET | `/api/axon/domain/dns/hostname/{domain}` | Domain DNS Hostname | `ptr_history()` |
 | ❌ | GET | `/api/axon/domain/osint/history/{domain}` | Domain OSINT History | |
 | ❌ | GET | `/api/axon/domain/pivots/{domain}` | Domain Pivots | |
 | ❌ | GET | `/api/axon/domain/pivots/{domain}/{category}` | Domain Pivots - Category | |
@@ -372,7 +445,7 @@ The SDK currently covers **18 of 76** API endpoints.
 | ❌ | GET | `/api/axon/ip/dns/extra/{ip}/{cidr}` | IP DNS Extra - (CIDR) | |
 | ✅ | GET | `/api/axon/ip/dns/history/{ip}` | IP DNS History | `dns_history()` |
 | ❌ | GET | `/api/axon/ip/dns/history/{ip}/{cidr}` | IP DNS History - (CIDR) | |
-| ❌ | GET | `/api/axon/ip/dns/hostname/{ip}` | IP DNS Hostname | |
+| ✅ | GET | `/api/axon/ip/dns/hostname/{ip}` | IP DNS Hostname | `ptr_history()` |
 | ❌ | GET | `/api/axon/ip/dns/hostname/{ip}/{cidr}` | IP DNS Hostname - (CIDR) | |
 | ❌ | GET | `/api/axon/ip/osint/history/{ip}` | IP OSINT History | |
 | ❌ | GET | `/api/axon/ip/osint/history/{ip}/{cidr}` | IP OSINT History - (CIDR) | |
@@ -396,9 +469,9 @@ The SDK currently covers **18 of 76** API endpoints.
 | ❌ | GET | `/api/project/{project_id}/yara/rules` | Project - List Yara Rules | |
 | ✅ | GET | `/api/project/{project_id}/yara/rules/{rule_id}/matches` | Project - List Matches for YARA rule | `yara_matches()` |
 | | | **Scans** | | |
-| ❌ | GET | `/api/axon/live/scan/results/{scan_id}` | Live Scan Results | |
-| ❌ | GET | `/api/axon/live/scan/results/{scan_id}/crawl` | Live Scan Results - Crawl | |
-| ❌ | POST | `/api/axon/live/scan/start` | Live Scan Start | |
+| ✅ | GET | `/api/axon/live/scan/results/{scan_id}` | Live Scan Results | `get_scan()` |
+| ✅ | GET | `/api/axon/live/scan/results/{scan_id}/crawl` | Live Scan Results - Crawl | `scan()`, `get_scan_crawl_results()` |
+| ✅ | POST | `/api/axon/live/scan/start` | Live Scan Start | `start_scan()`, `scan()` |
 | | | **String** | | |
 | ✅ | GET | `/api/axon/string/dns/extra2` | String DNS Extra History | `extra_history()` |
 | ✅ | GET | `/api/axon/string/dns/history` | String DNS History | `dns_history()` |

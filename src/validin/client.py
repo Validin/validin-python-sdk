@@ -1,4 +1,4 @@
-"""Minimal Validin API client for DNS history, host responses, and enrichment."""
+"""Minimal Validin API client for history, certificates, and enrichment."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from urllib.parse import urljoin
 import requests
 
 from .annotation_record import AnnotationRecord
+from .certificate_record import CertificateRecord
 from .content import Content
 from .enriched_indicator import EnrichedIndicator
 from .dns_record import DNSRecord
@@ -22,6 +23,8 @@ from .indicator import Indicator, IndicatorType
 from .lookalike_record import LookalikeRecord
 from .registration_record import RegistrationRecord
 from .result_set import ResultSet
+from .scan import ScanJob
+from .scan_record import ScanRecord
 from .yara_match_record import YaraMatchRecord
 
 DEFAULT_BASE_URL = "https://app.validin.com"
@@ -44,6 +47,17 @@ def _normalize_timestamp(value: Optional[Union[str, int, float, datetime, date]]
     if isinstance(value, (int, float)):
         return str(int(value))
     return str(value)
+
+
+def _normalize_date_filter(value: Optional[Union[str, int, float, datetime, date]]) -> Optional[str]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value).strip()
+    return text or None
 
 
 def _is_bulk(value: Any) -> bool:
@@ -358,6 +372,186 @@ class Client:
 
         payload = self._get(path, params=params or None)
         return self._build_lookalike_result_set(payload, query_key=query_key)
+
+    def certificates(
+        self,
+        indicator: Union[Indicator, str],
+        *,
+        wildcard: Optional[bool] = None,
+        limit: Optional[int] = None,
+        first_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        last_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        lookback: Optional[int] = None,
+        time_format: Optional[str] = None,
+    ) -> ResultSet:
+        if _is_bulk(indicator):
+            raise ValueError("certificates does not support bulk queries")
+
+        return self._certificates_single(
+            indicator,
+            wildcard=wildcard,
+            limit=limit,
+            first_seen=first_seen,
+            last_seen=last_seen,
+            lookback=lookback,
+            time_format=time_format,
+        )
+
+    def _certificates_single(
+        self,
+        indicator: Union[Indicator, str],
+        *,
+        wildcard: Optional[bool] = None,
+        limit: Optional[int] = None,
+        first_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        last_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        lookback: Optional[int] = None,
+        time_format: Optional[str] = None,
+    ) -> ResultSet:
+        indicator_obj = self._coerce_indicator(indicator)
+        if indicator_obj.type != IndicatorType.DOMAIN:
+            raise ValueError("certificates only supports domain indicators")
+
+        params = self._build_certificates_params(
+            wildcard=wildcard,
+            limit=limit,
+            first_seen=first_seen,
+            last_seen=last_seen,
+            lookback=lookback,
+            time_format=time_format,
+        )
+        payload = self._get(self._certificates_path(indicator_obj), params=params or None)
+        return self._build_certificate_result_set(payload, indicator_obj)
+
+    def ptr_history(
+        self,
+        indicator: Union[Indicator, str, Sequence[Union[Indicator, str]]],
+        *,
+        limit: Optional[int] = None,
+        first_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        last_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        lookback: Optional[int] = None,
+        annotate: Optional[bool] = None,
+        wildcard: Optional[bool] = None,
+        time_format: Optional[str] = None,
+    ) -> ResultSet:
+        if _is_bulk(indicator):
+            return self._run_bulk_query(
+                indicator,
+                lambda item: self._ptr_history_single(
+                    item,
+                    limit=limit,
+                    first_seen=first_seen,
+                    last_seen=last_seen,
+                    lookback=lookback,
+                    annotate=annotate,
+                    wildcard=wildcard,
+                    time_format=time_format,
+                ),
+            )
+
+        return self._ptr_history_single(
+            indicator,
+            limit=limit,
+            first_seen=first_seen,
+            last_seen=last_seen,
+            lookback=lookback,
+            annotate=annotate,
+            wildcard=wildcard,
+            time_format=time_format,
+        )
+
+    def _ptr_history_single(
+        self,
+        indicator: Union[Indicator, str],
+        *,
+        limit: Optional[int] = None,
+        first_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        last_seen: Optional[Union[str, int, float, datetime, date]] = None,
+        lookback: Optional[int] = None,
+        annotate: Optional[bool] = None,
+        wildcard: Optional[bool] = None,
+        time_format: Optional[str] = None,
+    ) -> ResultSet:
+        indicator_obj = self._coerce_indicator(indicator)
+        if indicator_obj.type not in {IndicatorType.DOMAIN, IndicatorType.IP}:
+            raise ValueError("ptr_history only supports domain or ip indicators")
+
+        params = self._build_ptr_history_params(
+            limit=limit,
+            first_seen=first_seen,
+            last_seen=last_seen,
+            lookback=lookback,
+            annotate=annotate,
+            wildcard=wildcard,
+            time_format=time_format,
+            indicator=indicator_obj,
+        )
+        path = self._ptr_history_path(indicator_obj)
+        payload = self._get(path, params=params or None)
+        return self._build_dns_result_set(payload, indicator_obj)
+
+    def start_scan(
+        self,
+        find: str,
+        *,
+        countries: Optional[Iterable[str]] = None,
+        refer: Optional[str] = None,
+        user_agent: Optional[str] = None,
+    ) -> ScanJob:
+        target = str(find).strip()
+        if not target:
+            raise ValueError("find must not be empty")
+
+        data: Dict[str, Any] = {"find": target}
+        if countries is not None:
+            normalized_countries = [str(country).strip() for country in countries if str(country).strip()]
+            if normalized_countries:
+                data["countries"] = normalized_countries
+        if refer is not None:
+            data["refer"] = str(refer)
+        if user_agent is not None:
+            data["user-agent"] = str(user_agent)
+
+        payload = self._post("api/axon/live/scan/start", data=data)
+        return ScanJob.from_payload(self, payload)
+
+    def get_scan(self, scan_id: str) -> ScanJob:
+        normalized_scan_id = str(scan_id).strip()
+        if not normalized_scan_id:
+            raise ValueError("scan_id must not be empty")
+
+        payload = self._get(self._scan_results_path(normalized_scan_id))
+        return ScanJob.from_payload(self, payload, fallback_scan_id=normalized_scan_id)
+
+    def get_scan_crawl_results(self, scan_id: str) -> ResultSet:
+        normalized_scan_id = str(scan_id).strip()
+        if not normalized_scan_id:
+            raise ValueError("scan_id must not be empty")
+
+        payload = self._get(self._scan_crawl_results_path(normalized_scan_id))
+        return self._build_scan_result_set(payload, scan_id=normalized_scan_id)
+
+    def scan(
+        self,
+        find: str,
+        *,
+        countries: Optional[Iterable[str]] = None,
+        refer: Optional[str] = None,
+        user_agent: Optional[str] = None,
+        wait: bool = True,
+        poll_interval: float = 2.0,
+        timeout: float = 120.0,
+    ) -> Union[ScanJob, ResultSet]:
+        job = self.start_scan(
+            find,
+            countries=countries,
+            refer=refer,
+            user_agent=user_agent,
+        )
+        if not wait:
+            return job
+        return job.wait(poll_interval=poll_interval, timeout=timeout).crawl_results()
 
     def get_lookalikes(
         self,
@@ -820,6 +1014,26 @@ class Client:
         return "api/axon/string/registration/history2"
 
     @staticmethod
+    def _certificates_path(indicator: Indicator) -> str:
+        return f"api/axon/domain/certificates/{indicator.value}"
+
+    @staticmethod
+    def _ptr_history_path(indicator: Indicator) -> str:
+        if indicator.type == IndicatorType.DOMAIN:
+            return f"api/axon/domain/dns/hostname/{indicator.value}"
+        if indicator.type == IndicatorType.IP:
+            return f"api/axon/ip/dns/hostname/{indicator.value}"
+        raise ValueError("ptr_history only supports domain or ip indicators")
+
+    @staticmethod
+    def _scan_results_path(scan_id: str) -> str:
+        return f"api/axon/live/scan/results/{scan_id}"
+
+    @staticmethod
+    def _scan_crawl_results_path(scan_id: str) -> str:
+        return f"api/axon/live/scan/results/{scan_id}/crawl"
+
+    @staticmethod
     def _yara_matches_path(project_id: str, rule_id: str) -> str:
         return f"api/project/{project_id}/yara/rules/{rule_id}/matches"
 
@@ -917,6 +1131,81 @@ class Client:
                 params["include_fields"] = ",".join(values)
         if indicator.type == IndicatorType.STRING:
             params["string"] = indicator.value
+        return params
+
+    def _build_certificates_params(
+        self,
+        *,
+        wildcard: Optional[bool],
+        limit: Optional[int],
+        first_seen: Optional[Union[str, int, float, datetime, date]],
+        last_seen: Optional[Union[str, int, float, datetime, date]],
+        lookback: Optional[int],
+        time_format: Optional[str],
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if wildcard is not None:
+            params["wildcard"] = wildcard
+        if limit is not None:
+            params["limit"] = self._bounded_int(limit, 1, 20000, "limit")
+        if lookback is not None:
+            params["lookback"] = int(lookback)
+            if params["lookback"] < 1:
+                raise ValueError("lookback must be >= 1")
+        else:
+            normalized_first_seen = _normalize_date_filter(first_seen)
+            normalized_last_seen = _normalize_date_filter(last_seen)
+            if normalized_first_seen is not None:
+                params["first_seen"] = normalized_first_seen
+            if normalized_last_seen is not None:
+                params["last_seen"] = normalized_last_seen
+
+        if time_format is not None:
+            normalized_time_format = str(time_format).strip().lower()
+            if normalized_time_format not in {"unix", "iso"}:
+                raise ValueError("time_format must be 'unix' or 'iso'")
+            params["time_format"] = normalized_time_format
+
+        return params
+
+    def _build_ptr_history_params(
+        self,
+        *,
+        limit: Optional[int],
+        first_seen: Optional[Union[str, int, float, datetime, date]],
+        last_seen: Optional[Union[str, int, float, datetime, date]],
+        lookback: Optional[int],
+        annotate: Optional[bool],
+        wildcard: Optional[bool],
+        time_format: Optional[str],
+        indicator: Indicator,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if limit is not None:
+            params["limit"] = self._bounded_int(limit, 1, 20000, "limit")
+        if lookback is not None:
+            params["lookback"] = int(lookback)
+            if params["lookback"] < 1:
+                raise ValueError("lookback must be >= 1")
+        else:
+            normalized_first_seen = _normalize_date_filter(first_seen)
+            normalized_last_seen = _normalize_date_filter(last_seen)
+            if normalized_first_seen is not None:
+                params["first_seen"] = normalized_first_seen
+            if normalized_last_seen is not None:
+                params["last_seen"] = normalized_last_seen
+
+        if annotate is not None:
+            params["annotate"] = "intel" if annotate else annotate
+        if wildcard is not None:
+            if indicator.type != IndicatorType.DOMAIN:
+                raise ValueError("wildcard is only supported for domain ptr_history")
+            params["wildcard"] = wildcard
+        if time_format is not None:
+            normalized_time_format = str(time_format).strip().lower()
+            if normalized_time_format not in {"unix", "iso"}:
+                raise ValueError("time_format must be 'unix' or 'iso'")
+            params["time_format"] = normalized_time_format
         return params
 
     def _build_yara_matches_params(
@@ -1073,6 +1362,68 @@ class Client:
             "status": payload.get("status"),
             "records_returned": int(records_returned),
             "limited": bool(payload.get("limited", False)),
+            "raw": dict(payload),
+        }
+        return ResultSet(records=records, metadata=metadata)
+
+    def _build_certificate_result_set(
+        self,
+        payload: Mapping[str, Any],
+        indicator: Indicator,
+    ) -> ResultSet:
+        records_data = payload.get("records", {}) or {}
+        records = []
+        for record_type, items in records_data.items():
+            for item in items or []:
+                if not isinstance(item, Mapping):
+                    continue
+                records.append(
+                    CertificateRecord.from_api(
+                        record_type,
+                        item,
+                        query_indicator_type=indicator.type,
+                    )
+                )
+
+        records_returned = payload.get("records_returned")
+        if records_returned is None:
+            records_returned = sum(len(items or []) for items in records_data.values())
+
+        metadata = {
+            "query_key": payload.get("query_key", indicator.value),
+            "query_opts": payload.get("query_opts", {}),
+            "status": payload.get("status"),
+            "records_returned": int(records_returned),
+            "limited": bool(payload.get("limited", False)),
+            "raw": dict(payload),
+        }
+        return ResultSet(records=records, metadata=metadata)
+
+    def _build_scan_result_set(
+        self,
+        payload: Mapping[str, Any],
+        *,
+        scan_id: str,
+    ) -> ResultSet:
+        raw_records = payload.get("crawl_results")
+        if not isinstance(raw_records, list):
+            raw_records = payload.get("records")
+        if not isinstance(raw_records, list):
+            raw_records = []
+
+        records = [
+            ScanRecord.from_payload(item, scan_id=scan_id)
+            for item in raw_records
+            if isinstance(item, Mapping)
+        ]
+
+        metadata = {
+            "query_key": scan_id,
+            "query_opts": payload.get("query_opts", {}),
+            "status": payload.get("status"),
+            "records_returned": len(records),
+            "limited": bool(payload.get("limited", False)),
+            "scan_id": scan_id,
             "raw": dict(payload),
         }
         return ResultSet(records=records, metadata=metadata)
