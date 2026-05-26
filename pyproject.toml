@@ -3,37 +3,29 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "validin-python"
+name = "validin-sdk"
 version = "0.1.0"
-authors = [
-  { name="Sreekar Madabushi", email="sreekar@validin.com" },
-  { name="Elliot Roe", email="elliot@validin.com" },
-  { name="Kenneth Kinion", email="kenneth@validin.com" }
-]
-description = "A python SDK for the Validin API"
+description = "A lightweight Python SDK for the Validin API"
 readme = "README.md"
 requires-python = ">=3.9"
+authors = [
+  { name = "Elliot Roe", email = "elliot@validin.com" },
+  { name = "Sreekar Madabushi", email = "sreekar@validin.com" }
+]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
 ]
 dependencies = [
-    "requests>=2.32.4",
+  "requests>=2.31.0",
 ]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[project.urls]
-"Homepage" = "https://github.com/Validin/validin-python-sdk"
-
-[project.scripts]
-validin = "validin.cli:main"
-
-[project.optional-dependencies]
-test = ["pytest>=8.0"]
-dataframe = ["pandas>=2.2.0"]
