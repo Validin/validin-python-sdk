@@ -4,7 +4,7 @@ Queries Validin's reputation API for a list of domains and IPs in a single
 call, then prints per-indicator enrichment results.
 """
 
-from validin_sdk import Client
+from validin import Client
 
 client = Client()
 indicators = [

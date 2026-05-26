@@ -14,7 +14,7 @@ pip install validin-sdk
 ```
 
 ```python
-from validin_sdk import Client
+from validin import Client
 ```
 
 ## Configuration
@@ -34,7 +34,7 @@ export VALIDIN_BASE_URL="https://your-enterprise-endpoint.example.com"
 You can also pass these directly to the client:
 
 ```python
-from validin_sdk import Client
+from validin import Client
 
 client = Client(api_key="your-api-key", base_url="https://your-enterprise-endpoint.example.com")
 ```
@@ -46,7 +46,7 @@ If `base_url` is not provided, the client defaults to `https://app.validin.com`.
 Monitor a DNS TXT record query and add new results to a project:
 
 ```python
-from validin_sdk import Client
+from validin import Client
 
 client = Client()
 
@@ -86,6 +86,7 @@ Each query method returns a `ResultSet` containing typed record objects. Availab
 - `DNSRecord`
 - `CertificateRecord`
 - `HostResponseRecord`
+- `ScanRecord`
 - `EnrichedIndicator` (from reputation lookups)
 - `AnnotationRecord` (nested inside `EnrichedIndicator`)
 - `LookalikeRecord`
@@ -277,6 +278,48 @@ Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, 
 
 ---
 
+### `client.start_scan(find)`
+
+Start an enterprise live HTTP/S scan and return a `ScanJob`.
+
+
+| API Route                      |
+| ----------------------------- |
+| `/api/axon/live/scan/start`   |
+
+
+Does not support bulk queries. Options: `countries`, `refer`, `user_agent`.
+
+---
+
+### `client.get_scan(scan_id)`
+
+Fetch live scan status and return a `ScanJob`.
+
+
+| API Route                                  |
+| ------------------------------------------ |
+| `/api/axon/live/scan/results/:scan_id`     |
+
+
+Does not support bulk queries.
+
+---
+
+### `client.scan(find)`
+
+Convenience wrapper around `start_scan()`. By default it waits for completion and returns a `ResultSet` of `ScanRecord` objects. Pass `wait=False` to get a `ScanJob` immediately.
+
+
+| API Route                                             |
+| ----------------------------------------------------- |
+| `/api/axon/live/scan/start` -> poll results -> crawl  |
+
+
+Options: `countries`, `refer`, `user_agent`, `wait`, `poll_interval`, `timeout`.
+
+---
+
 ### `client.registration_history(indicator)`
 
 WHOIS/RDAP registration history for a domain or string.
@@ -347,7 +390,7 @@ Example scripts are in the `examples/` directory:
 The SDK raises `ApiError` for HTTP failures and `ValidinError` as a base exception class:
 
 ```python
-from validin_sdk import Client
+from validin import Client
 from validin_sdk.errors import ApiError, ValidinError
 
 client = Client()
@@ -362,7 +405,7 @@ except ValidinError as e:
 
 ## API Coverage
 
-The SDK currently covers **21 of 76** API endpoints.
+The SDK currently covers **24 of 76** API endpoints.
 
 | Status | Method | Endpoint | Summary | SDK Method |
 |:------:|:------:|----------|---------|------------|
@@ -426,9 +469,9 @@ The SDK currently covers **21 of 76** API endpoints.
 | ❌ | GET | `/api/project/{project_id}/yara/rules` | Project - List Yara Rules | |
 | ✅ | GET | `/api/project/{project_id}/yara/rules/{rule_id}/matches` | Project - List Matches for YARA rule | `yara_matches()` |
 | | | **Scans** | | |
-| ❌ | GET | `/api/axon/live/scan/results/{scan_id}` | Live Scan Results | |
-| ❌ | GET | `/api/axon/live/scan/results/{scan_id}/crawl` | Live Scan Results - Crawl | |
-| ❌ | POST | `/api/axon/live/scan/start` | Live Scan Start | |
+| ✅ | GET | `/api/axon/live/scan/results/{scan_id}` | Live Scan Results | `get_scan()` |
+| ✅ | GET | `/api/axon/live/scan/results/{scan_id}/crawl` | Live Scan Results - Crawl | `scan()`, `get_scan_crawl_results()` |
+| ✅ | POST | `/api/axon/live/scan/start` | Live Scan Start | `start_scan()`, `scan()` |
 | | | **String** | | |
 | ✅ | GET | `/api/axon/string/dns/extra2` | String DNS Extra History | `extra_history()` |
 | ✅ | GET | `/api/axon/string/dns/history` | String DNS History | `dns_history()` |

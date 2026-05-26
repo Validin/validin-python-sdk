@@ -13,6 +13,8 @@ from .lookalike_record import LookalikeRecord
 from .registration import Registration
 from .registration_record import RegistrationRecord
 from .result_set import ResultSet
+from .scan import ScanJob
+from .scan_record import ScanRecord, ScanResponse
 from .yara_match_record import YaraMatchRecord
 
 __all__ = [
@@ -34,6 +36,9 @@ __all__ = [
     "Registration",
     "RegistrationRecord",
     "ResultSet",
+    "ScanJob",
+    "ScanRecord",
+    "ScanResponse",
     "ValidinClient",
     "ValidinError",
     "YaraMatchRecord",

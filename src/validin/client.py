@@ -23,6 +23,8 @@ from .indicator import Indicator, IndicatorType
 from .lookalike_record import LookalikeRecord
 from .registration_record import RegistrationRecord
 from .result_set import ResultSet
+from .scan import ScanJob
+from .scan_record import ScanRecord
 from .yara_match_record import YaraMatchRecord
 
 DEFAULT_BASE_URL = "https://app.validin.com"
@@ -488,6 +490,68 @@ class Client:
         path = self._ptr_history_path(indicator_obj)
         payload = self._get(path, params=params or None)
         return self._build_dns_result_set(payload, indicator_obj)
+
+    def start_scan(
+        self,
+        find: str,
+        *,
+        countries: Optional[Iterable[str]] = None,
+        refer: Optional[str] = None,
+        user_agent: Optional[str] = None,
+    ) -> ScanJob:
+        target = str(find).strip()
+        if not target:
+            raise ValueError("find must not be empty")
+
+        data: Dict[str, Any] = {"find": target}
+        if countries is not None:
+            normalized_countries = [str(country).strip() for country in countries if str(country).strip()]
+            if normalized_countries:
+                data["countries"] = normalized_countries
+        if refer is not None:
+            data["refer"] = str(refer)
+        if user_agent is not None:
+            data["user-agent"] = str(user_agent)
+
+        payload = self._post("api/axon/live/scan/start", data=data)
+        return ScanJob.from_payload(self, payload)
+
+    def get_scan(self, scan_id: str) -> ScanJob:
+        normalized_scan_id = str(scan_id).strip()
+        if not normalized_scan_id:
+            raise ValueError("scan_id must not be empty")
+
+        payload = self._get(self._scan_results_path(normalized_scan_id))
+        return ScanJob.from_payload(self, payload, fallback_scan_id=normalized_scan_id)
+
+    def get_scan_crawl_results(self, scan_id: str) -> ResultSet:
+        normalized_scan_id = str(scan_id).strip()
+        if not normalized_scan_id:
+            raise ValueError("scan_id must not be empty")
+
+        payload = self._get(self._scan_crawl_results_path(normalized_scan_id))
+        return self._build_scan_result_set(payload, scan_id=normalized_scan_id)
+
+    def scan(
+        self,
+        find: str,
+        *,
+        countries: Optional[Iterable[str]] = None,
+        refer: Optional[str] = None,
+        user_agent: Optional[str] = None,
+        wait: bool = True,
+        poll_interval: float = 2.0,
+        timeout: float = 120.0,
+    ) -> Union[ScanJob, ResultSet]:
+        job = self.start_scan(
+            find,
+            countries=countries,
+            refer=refer,
+            user_agent=user_agent,
+        )
+        if not wait:
+            return job
+        return job.wait(poll_interval=poll_interval, timeout=timeout).crawl_results()
 
     def get_lookalikes(
         self,
@@ -962,6 +1026,14 @@ class Client:
         raise ValueError("ptr_history only supports domain or ip indicators")
 
     @staticmethod
+    def _scan_results_path(scan_id: str) -> str:
+        return f"api/axon/live/scan/results/{scan_id}"
+
+    @staticmethod
+    def _scan_crawl_results_path(scan_id: str) -> str:
+        return f"api/axon/live/scan/results/{scan_id}/crawl"
+
+    @staticmethod
     def _yara_matches_path(project_id: str, rule_id: str) -> str:
         return f"api/project/{project_id}/yara/rules/{rule_id}/matches"
 
@@ -1323,6 +1395,35 @@ class Client:
             "status": payload.get("status"),
             "records_returned": int(records_returned),
             "limited": bool(payload.get("limited", False)),
+            "raw": dict(payload),
+        }
+        return ResultSet(records=records, metadata=metadata)
+
+    def _build_scan_result_set(
+        self,
+        payload: Mapping[str, Any],
+        *,
+        scan_id: str,
+    ) -> ResultSet:
+        raw_records = payload.get("crawl_results")
+        if not isinstance(raw_records, list):
+            raw_records = payload.get("records")
+        if not isinstance(raw_records, list):
+            raw_records = []
+
+        records = [
+            ScanRecord.from_payload(item, scan_id=scan_id)
+            for item in raw_records
+            if isinstance(item, Mapping)
+        ]
+
+        metadata = {
+            "query_key": scan_id,
+            "query_opts": payload.get("query_opts", {}),
+            "status": payload.get("status"),
+            "records_returned": len(records),
+            "limited": bool(payload.get("limited", False)),
+            "scan_id": scan_id,
             "raw": dict(payload),
         }
         return ResultSet(records=records, metadata=metadata)
