@@ -1,0 +1,26 @@
+ok  ApiError subclass of ValidinError
+ok  ApiError subclass of Exception
+ok  ApiError status_code
+ok  ApiError message
+ok  ApiError url
+ok  ApiError str contains status code
+ok  ApiError str contains url host
+ok  ApiError status_code coerced to int
+ok  HTTP 401 raises ApiError
+ok  HTTP 403 raises ApiError
+ok  HTTP 500 raises ApiError
+ok  ApiError url contains indicator
+ok  ApiError is ValidinError
+ok  bulk 404 silently skipped
+ok  non-404 error propagates in bulk
+ok  retry on 500 then success
+ok  max_retries=0 makes exactly 1 call
+ok  max_retries=2 makes 3 calls total
+ok  status 408 is retried (2 calls)
+ok  status 425 is retried (2 calls)
+ok  status 429 is retried (2 calls)
+ok  status 500 is retried (2 calls)
+ok  status 502 is retried (2 calls)
+ok  status 503 is retried (2 calls)
+ok  status 504 is retried (2 calls)
+ok  status 403 not retried (1 call)

@@ -1,0 +1,48 @@
+ok  dns_history domain url
+ok  dns_history IP url
+ok  dns_history string url
+ok  dns_history string param
+ok  dns_history accepts Indicator object
+ok  param limit
+ok  param lookback
+ok  param annotate=True -> 'intel'
+ok  param annotate=False -> False
+ok  param wildcard
+ok  param categories_include list
+ok  param categories_include tuple
+ok  param exclude_nx
+ok  param first_seen datetime -> ISO
+ok  param first_seen unix int -> str
+ok  param last_seen datetime -> ISO
+ok  no spurious params when none given
+ok  lookback takes precedence over first_seen
+ok  returns ResultSet
+ok  record count matches payload
+ok  records are DNSRecord
+ok  DNSRecord key.value
+ok  DNSRecord type is A
+ok  DNSRecord value is IP
+ok  DNSRecord value type IP
+ok  DNSRecord first_seen parsed
+ok  DNSRecord last_seen parsed
+ok  metadata query_key
+ok  metadata status
+ok  metadata records_returned
+ok  metadata limited
+ok  empty response len == 0
+ok  empty records_returned == 0
+ok  to_rows length
+ok  to_rows first value
+ok  Z-suffix ISO timestamp parsed
+ok  None last_seen -> None
+ok  unix int timestamp parsed
+ok  string wildcard suffix sets wildcard=True
+ok  string wildcard strips the asterisk
+ok  bare asterisk raises ValueError
+ok  extra_history domain url
+ok  extra_history IP url
+ok  extra_history string url
+ok  ptr_history domain url
+ok  ptr_history IP url
+ok  ptr_history wildcard on IP raises ValueError
+ok  ptr_history wildcard on domain ok

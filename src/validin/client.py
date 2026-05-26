@@ -12,6 +12,7 @@ from urllib.parse import urljoin
 
 import requests
 
+from ._version import __version__
 from .annotation_record import AnnotationRecord
 from .certificate_record import CertificateRecord
 from .content import Content
@@ -120,6 +121,7 @@ class Client:
             {
                 "Accept": "application/json",
                 "Authorization": f"Bearer {resolved_key}",
+                "User-Agent": f"validin-python/{__version__}",
             }
         )
 

@@ -1,0 +1,47 @@
+ok  infer_type IPv4
+ok  infer_type IPv4 loopback
+ok  infer_type IPv6 full
+ok  infer_type IPv6 compressed
+ok  infer_type domain simple
+ok  infer_type domain subdomain
+ok  infer_type string whitespace prefix
+ok  infer_type string whitespace suffix
+ok  infer_type string hash-like
+ok  infer_type string plain word
+ok  infer_type all-digit TLD is STRING
+ok  infer_type empty raises ValueError
+ok  infer_type whitespace-only raises ValueError
+ok  _is_fqdn valid domain
+ok  _is_fqdn valid subdomain
+ok  _is_fqdn no dot
+ok  _is_fqdn too-long label
+ok  _is_fqdn hyphen start
+ok  _is_fqdn hyphen end
+ok  _is_fqdn all-digit TLD
+ok  _is_fqdn single label
+ok  Indicator.from_str domain lowercased
+ok  Indicator DOMAIN trailing dot stripped
+ok  Indicator.from_str IP
+ok  Indicator IP canonical IPv6
+ok  Indicator.from_str string type
+ok  Indicator empty value raises
+ok  Indicator whitespace-only raises
+ok  Indicator frozen immutable
+ok  Indicator str()
+ok  Indicator to_dict
+ok  Indicator.from_api dom
+ok  Indicator.from_api ip4
+ok  Indicator.from_api None becomes STRING
+ok  Indicator type string accepted as enum
+ok  from_api_type('dom') -> domain
+ok  from_api_type('domain') -> domain
+ok  from_api_type('ip') -> ip
+ok  from_api_type('ip4') -> ip
+ok  from_api_type('ip6') -> ip
+ok  from_api_type('ipv4') -> ip
+ok  from_api_type('ipv6') -> ip
+ok  from_api_type('hash') -> hash
+ok  from_api_type('unknown') -> string
+ok  from_api_type(None) -> string
+ok  from_api_type('') -> string
+ok  from_api_type('  DOM  ') -> domain

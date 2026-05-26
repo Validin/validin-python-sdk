@@ -1,0 +1,16 @@
+ok  missing api_key raises ValueError
+ok  api_key from VALIDIN_API_KEY env var
+ok  explicit api_key in Authorization header
+ok  Accept header set to application/json
+ok  User-Agent header set
+ok  User-Agent contains version number
+ok  default base_url ends with /
+ok  custom base_url stored
+ok  base_url from VALIDIN_BASE_URL env var
+ok  base_url scheme prepended when missing
+ok  base_url trailing slash normalised
+ok  custom timeout stored
+ok  bulk_max_retries < 0 raises ValueError
+ok  bulk_retry_backoff_seconds < 0 raises ValueError
+ok  default session is requests.Session
+ok  ValidinClient is Client

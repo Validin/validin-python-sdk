@@ -1,0 +1,36 @@
+ok  lookalikes domain url
+ok  lookalikes domain Indicator url
+ok  lookalikes regex string url
+ok  lookalikes regex string param
+ok  lookalikes compiled re url
+ok  lookalikes compiled re param
+ok  IP string target raises ValueError
+ok  empty string target raises ValueError
+ok  empty slash-delimited regex raises ValueError
+ok  empty compiled pattern raises ValueError
+ok  param limit
+ok  limit > 250 raises ValueError
+ok  param lookback
+ok  lookback > 90 raises ValueError
+ok  param depth=labels
+ok  param depth=subdomains
+ok  param depth=fqdns
+ok  invalid depth raises ValueError
+ok  param similarity
+ok  similarity with regex raises ValueError
+ok  param exclude single string
+ok  param exclude list
+ok  returns ResultSet
+ok  record count
+ok  record is LookalikeRecord
+ok  record key value
+ok  record key type
+ok  record keyword
+ok  record match
+ok  record similarity
+ok  record first_seen parsed
+ok  metadata query_key
+ok  metadata status
+ok  to_dict key
+ok  to_dict keyword
+ok  to_dict similarity

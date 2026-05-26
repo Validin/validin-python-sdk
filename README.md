@@ -385,6 +385,50 @@ Example scripts are in the `examples/` directory:
 - `**ingest_yara_matches.py**` — Fetch all YARA rule matches for a project and print aggregated results.
 - `**sample_host_responses.py**` — Bulk host response history with HTML content download.
 
+## Development
+
+### Running Tests
+
+The test suite uses a lightweight baseline runner — no external test framework is required.
+
+```bash
+# Run all tests (exit 0 on success, 1 on failure)
+python3 tests/run_tests.py
+
+# Show each test file name as it passes
+python3 tests/run_tests.py -v
+
+# Run a specific test file
+python3 tests/run_tests.py test_dns.py
+```
+
+Each test in `tests/scripts/` is a standalone Python script. When run, it prints one line per
+check — `ok  <label>` for a passing check or `FAIL  <label>` for a failure. The matching
+`*.baseline` file holds the committed expected output. The runner diffs actual against expected
+and exits non-zero if anything diverges.
+
+### Updating Baselines
+
+After an intentional change to SDK behaviour, regenerate the affected baseline files:
+
+```bash
+# Regenerate all baselines
+python3 tests/run_tests.py -b
+
+# Regenerate one file
+python3 tests/run_tests.py -b test_dns.py
+```
+
+Commit the updated `*.baseline` files alongside the code change. The diff in the baseline file
+makes the behaviour change explicit and reviewable.
+
+### Adding a Test
+
+1. Create `tests/scripts/test_<feature>.py` — a plain Python script that imports from `helpers`
+   and calls `check()` / `check_raises()` for each assertion.
+2. Run `python3 tests/run_tests.py -b test_<feature>.py` to capture the initial baseline.
+3. Commit both files.
+
 ## Error Handling
 
 The SDK raises `ApiError` for HTTP failures and `ValidinError` as a base exception class:

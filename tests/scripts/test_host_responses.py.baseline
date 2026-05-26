@@ -1,0 +1,30 @@
+ok  host_responses domain url
+ok  host_responses IP url
+ok  host_responses hash url
+ok  host_responses string url
+ok  host_responses string param
+ok  param limit
+ok  param lookback
+ok  param annotate=True -> 'intel'
+ok  param annotate=False -> False
+ok  returns ResultSet
+ok  record count
+ok  record is HostResponseRecord
+ok  record key value
+ok  record type field
+ok  record has HostResponse
+ok  HostResponse scheme
+ok  HostResponse port
+ok  HostResponse title
+ok  HostResponse body_hash
+ok  HostResponse host is DOMAIN
+ok  HostResponse host value
+ok  HostResponse ip is IP
+ok  HostResponse ip value
+ok  first_seen parsed
+ok  last_seen parsed
+ok  metadata query_key
+ok  metadata status
+ok  metadata records_returned
+ok  to_rows length
+ok  to_rows type field

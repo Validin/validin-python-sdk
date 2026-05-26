@@ -1,0 +1,25 @@
+ok  enrich domain url
+ok  enrich IP url
+ok  enrich non-domain/IP raises ValueError
+ok  reputation() hits same url as enrich()
+ok  returns ResultSet
+ok  single record in ResultSet
+ok  record is EnrichedIndicator
+ok  score
+ok  verdict
+ok  indicator value
+ok  indicator type
+ok  annotations length
+ok  annotation is AnnotationRecord
+ok  annotation description
+ok  informational categories
+ok  metadata score
+ok  metadata verdict
+ok  metadata records_returned == annotation count
+ok  empty annotations -> ()
+ok  None score stored as None
+ok  None verdict stored as None
+ok  EnrichedIndicator subclass of Indicator
+ok  EnrichedIndicator isinstance Indicator
+ok  from_intel value preserved
+ok  from_intel annotation count

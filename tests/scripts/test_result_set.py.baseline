@@ -1,0 +1,33 @@
+ok  empty len == 0
+ok  empty list == []
+ok  len with records
+ok  iter order preserved
+ok  getitem [0]
+ok  getitem [1]
+ok  query_key present
+ok  query_key missing -> None
+ok  status
+ok  records_returned
+ok  limited True
+ok  limited False
+ok  limited default -> False
+ok  query_opts present
+ok  query_opts default -> {}
+ok  to_rows with to_dict
+ok  to_rows no to_dict
+ok  to_rows empty
+ok  nested leaf iteration
+ok  len counts direct children not leaves
+ok  aggregate deduplicates
+ok  aggregate sets aggregated=True
+ok  aggregate nested flattens and dedupes
+ok  aggregate nested sets bulk=True
+ok  aggregate preserves metadata
+ok  keys are unique
+ok  keys_str returns value strings
+ok  _make_hashable dict -> tuple
+ok  _make_hashable list -> tuple
+ok  _make_hashable set -> sorted tuple
+ok  _make_hashable Indicator -> (type, value)
+ok  _make_hashable int passthrough
+ok  _make_hashable str passthrough
