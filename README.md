@@ -10,7 +10,7 @@ A Python SDK for the Validin API, designed to enable large-scale monitoring and 
 ## Installation
 
 ```bash
-pip install validin-sdk
+pip install validin-python-sdk
 ```
 
 ```python
