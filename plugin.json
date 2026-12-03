@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "validin",
+  "version": "0.2.0",
+  "description": "Investigate domains, IPs and indicators with the Validin CLI.",
+  "author": { "name": "Validin" },
+  "repository": "https://github.com/Validin/validin-python-sdk",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Validin",
+        "shortDescription": "Threat intelligence skills for the Validin CLI",
+        "developerName": "Validin"
+      }
+    }
+  }
+}

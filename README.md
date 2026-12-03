@@ -41,6 +41,37 @@ client = Client(api_key="your-api-key", base_url="https://your-enterprise-endpoi
 
 If `base_url` is not provided, the client defaults to `https://app.validin.com`.
 
+## Data and Privacy
+
+The SDK, the `validin` CLI and the agent skills talk to one server: the Validin API at
+`https://app.validin.com`, or the endpoint set in `VALIDIN_BASE_URL` / `base_url`. Requests use
+HTTPS. Nothing is sent anywhere else, and there is no telemetry or usage reporting.
+
+**Sent to the Validin API**, only as part of the request you make:
+
+- your API key, in the `Authorization: Bearer` header of every request
+- the indicators and search terms you query: domains, IPs, CIDRs, hashes, free-text strings
+  and query expressions
+- what you submit or change: domains sent for a live scan, project names, notes, tags and
+  indicators, and YARA rules
+- the client's default `python-requests` User-Agent
+
+A live scan asks Validin to fetch the domains you submit. The fetch comes from Validin's
+infrastructure, not your machine. The SDK never contacts the hosts it looks up.
+
+**Stored on your machine:**
+
+- `validin setup` saves your API key and endpoint to `~/.validin/config.json`. The file is
+  readable only by you (mode `0600`) in a directory only you can open (`0700`). Setting
+  `VALIDIN_API_KEY` instead keeps the key out of that file.
+- Shell completion, if you enable it, writes a completion script and adds one line to your
+  shell's rc file.
+- `validin opendirs get --save` writes a captured file only where you tell it to. Treat those
+  files as potentially malicious.
+
+How Validin handles the data it receives is covered by the Validin terms and privacy policy:
+<https://validin.com/terms/>.
+
 ## Quick Start
 
 Monitor a DNS TXT record query and add new results to a project:
@@ -103,11 +134,19 @@ claude plugin marketplace add Validin/validin-python-sdk
 claude plugin install validin@validin
 ```
 
-**Other agents** (Cursor, Windsurf, Cline, Codex, ...): the skills are plain markdown. Point your
-agent's rules file or `AGENTS.md` at `skills/<name>/SKILL.md`. Paths written as
-`${CLAUDE_SKILL_DIR}` are relative to that skill's folder.
+**Codex CLI** — Validin has not been published to the public OpenAI plugin directory.
+To install all ten skills from this checkout, run these commands from the repository root
+(tested with Codex CLI 0.173.0).
 
-The skills need the CLI installed (`pip install validin-sdk`) and `VALIDIN_API_KEY` set in the
+```bash
+codex plugin marketplace add .
+codex plugin add validin@validin
+```
+
+**Other agents** (Cursor, Windsurf, Cline, ...): the skills are plain Markdown. Point your
+agent's rules file or `AGENTS.md` at `skills/<name>/SKILL.md`.
+
+The skills need the CLI installed (`pip install validin-sdk==0.2.0`) and `VALIDIN_API_KEY` set in the
 agent's environment.
 
 ## Core Concepts

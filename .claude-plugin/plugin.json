@@ -8,5 +8,6 @@
   "homepage": "https://github.com/Validin/validin-python-sdk",
   "repository": "https://github.com/Validin/validin-python-sdk",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
   "keywords": ["validin", "threat-intelligence", "cti", "dns", "threat-hunting", "security"]
 }

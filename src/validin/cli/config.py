@@ -33,10 +33,13 @@ def load_config() -> dict[str, Any]:
 
 def save_config(data: dict[str, Any]) -> None:
     path = get_config_path()
-    # The config holds the API key: keep the directory private (mkstemp already creates 0600 files).
+    # The config holds the API key: the file is 0600 and its directory 0700.
+    # mkdir's mode only applies on creation, so tighten an existing directory too.
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(path.parent, 0o700)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".config_tmp")
     try:
+        os.chmod(tmp, 0o600)  # explicit; os.replace keeps this mode on the final file
         with os.fdopen(fd, "w") as f:
             json.dump(data, f, indent=2)
             f.write("\n")

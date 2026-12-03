@@ -10,7 +10,7 @@ Every Validin skill drives the `validin` CLI (from the `validin-sdk` Python pack
 ## Install and authenticate
 
 ```bash
-pip install validin-sdk            # installs the `validin` command (Python 3.9+)
+pip install validin-sdk==0.2.0     # installs the `validin` command (Python 3.9+)
 validin version
 ```
 

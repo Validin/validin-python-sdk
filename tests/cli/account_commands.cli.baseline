@@ -26,7 +26,7 @@ GET /api/ping -> 200
 # version needs no API key and makes no request
 $ env -u VALIDIN_API_KEY validin version
 [stdout]
-{"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.1.0"}],"errors":[]}
+{"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.2.0"}],"errors":[]}
 [exit 0]
 [requests]
 (none)
