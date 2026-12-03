@@ -152,7 +152,7 @@ codex plugin add validin@validin
 **Other agents** (Cursor, Windsurf, Cline, ...): the skills are plain Markdown. Point your
 agent's rules file or `AGENTS.md` at `skills/<name>/SKILL.md`.
 
-The skills need the CLI installed (`pip install validin-sdk==0.2.0`) and access to a saved API key or `VALIDIN_API_KEY` in the agent's environment.
+The skills need the CLI installed (`pip install validin-sdk==0.3.0`) and access to a saved API key or `VALIDIN_API_KEY` in the agent's environment.
 
 ## Core Concepts
 

@@ -26,7 +26,7 @@ GET /api/ping -> 200
 # version needs no API key and makes no request
 $ env -u VALIDIN_API_KEY validin version --json
 [stdout]
-{"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.2.0"}],"errors":[]}
+{"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.3.0"}],"errors":[]}
 [exit 0]
 [requests]
 (none)
@@ -44,7 +44,7 @@ hint: Set VALIDIN_API_KEY (and optionally VALIDIN_BASE_URL) instead.
 $ validin version | cat
 [stdout]
 VERSION
-0.2.0
+0.3.0
 [stderr]
 1 result
 [exit 0]
@@ -60,7 +60,7 @@ $ mkdir -p "$HOME/.validin" && echo '{"output_format":"csv"}' > "$HOME/.validin/
 $ validin version > "$HOME/version.csv" && cat "$HOME/version.csv"
 [stdout]
 version
-0.2.0
+0.3.0
 [exit 0]
 [requests]
 (none)
@@ -68,7 +68,7 @@ version
 # A flag overrides the saved format for one invocation
 $ validin version --json
 [stdout]
-{"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.2.0"}],"errors":[]}
+{"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.3.0"}],"errors":[]}
 [exit 0]
 [requests]
 (none)
@@ -76,7 +76,7 @@ $ validin version --json
 $ validin version | cat
 [stdout]
 version
-0.2.0
+0.3.0
 [exit 0]
 [requests]
 (none)
@@ -85,7 +85,7 @@ version
 $ echo '{}' > "$HOME/.validin/config.json" && validin version
 [stdout]
 VERSION
-0.2.0
+0.3.0
 [stderr]
 1 result
 [exit 0]
