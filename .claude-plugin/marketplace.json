@@ -1,0 +1,16 @@
+{
+  "name": "validin",
+  "owner": {
+    "name": "Validin"
+  },
+  "metadata": {
+    "description": "Validin threat-intelligence skills for AI agents."
+  },
+  "plugins": [
+    {
+      "name": "validin",
+      "source": "./",
+      "description": "Threat-hunting skills for the Validin CLI: DNS, crawl, pivots, certificates, registration, OSINT, threat groups, lookalikes, open directories, projects, YARA and investigation methodology."
+    }
+  ]
+}

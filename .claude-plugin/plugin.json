@@ -1,0 +1,12 @@
+{
+  "name": "validin",
+  "version": "0.1.0",
+  "description": "Threat-hunting skills for the Validin CLI: passive DNS, web crawl, fingerprint and attribute pivots, certificates, registration, OSINT history, threat groups, lookalikes, open directories, projects and YARA, plus an investigation methodology.",
+  "author": {
+    "name": "Validin"
+  },
+  "homepage": "https://github.com/Validin/validin-python-sdk",
+  "repository": "https://github.com/Validin/validin-python-sdk",
+  "license": "MIT",
+  "keywords": ["validin", "threat-intelligence", "cti", "dns", "threat-hunting", "security"]
+}
