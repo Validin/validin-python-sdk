@@ -31,7 +31,7 @@ client = Client(api_key=os.environ["VALIDIN_API_KEY"], base_url="https://app.val
 | `add_to_project(project_id, indicators, note=, tags=)` | `validin project add` |
 | `yara_matches(project_id, rule_id, first_seen=, ...)` | `validin yara matches` |
 
-Any method accepts a list of indicators. Bulk calls are throttled to about 5 requests/s with backoff on 408/429/5xx. One failing indicator does not stop the batch: check `results.errors`.
+Indicator lookup methods support lists; project methods and other operations have their own signatures. Bulk lookups are throttled to about 5 requests/s with transient retries. Per-indicator failures are collected in `results.errors`, but authentication and terminal rate-limit failures can abort the batch. Preserve `errors` and `truncated` before analysis.
 
 ## ResultSet
 
@@ -55,16 +55,23 @@ from collections import defaultdict
 from validin import Client
 
 client = Client()
-new = client.lookalikes("acme.com", lookback=7, limit=250).keys_str
+lookalikes = client.lookalikes("acme.com", lookback=7, limit=250)
+print("lookalike coverage:", {"truncated": lookalikes.truncated, "errors": lookalikes.errors})
+new = lookalikes.keys_str
 # FQDN lookalikes can be hostnames under someone else's domain (x.workers.dev); those have
-# no registration record of their own and simply drop out here.
+# may lack registration records of their own; retain these failures as coverage gaps.
 
 groups = defaultdict(set)
-for rec in client.registration_history(new, limit=1).aggregate().to_rows():
+registrations = client.registration_history(new, limit=1) if new else None
+if registrations is not None:
+    print("coverage:", {"truncated": registrations.truncated, "errors": registrations.errors})
+# limit=1 is a partial snapshot, not necessarily the latest registration.
+for rec in registrations.aggregate().to_rows() if registrations is not None else []:
     reg = rec.get("registration") or {}
     registrar = (reg.get("registrar") or {}).get("value")           # fields are {value, type}
     ns = tuple(sorted(n["value"] for n in reg.get("nameservers") or []))
-    groups[(registrar, ns)].add(rec["key"])
+    if registrar or ns:  # missing metadata is not a shared registration pattern
+        groups[(registrar, ns)].add(rec["key"])
 
 for (registrar, ns), domains in sorted(groups.items(), key=lambda kv: -len(kv[1])):
     if len(domains) > 1:
@@ -76,18 +83,25 @@ Print `to_rows()` once to confirm field shapes before relying on them. The CLI's
 ## Example: build a YARA sample corpus
 
 ```python
-import os, random
+import os
 from validin import Client
 
 client = Client()
 responses = client.host_responses(["203.0.113.10", "203.0.113.11"], lookback=60, limit=500).aggregate()
 hashes = sorted({r.value.body_hash for r in responses if getattr(r.value, "body_hash", None)})
-random.shuffle(hashes)
+# Deterministic sample; record coverage before relying on it.
+print("coverage:", {"truncated": responses.truncated, "errors": responses.errors})
 
 os.makedirs("samples", exist_ok=True)
-for item in client.fetch_content(hashes[:20]).aggregate():
-    with open(f"samples/{item.hash}.html", "w") as f:
-        f.write(item.html())
+content = client.fetch_content(hashes[:20]) if hashes else None
+if content is not None:
+    print("content errors:", content.errors)
+    for item in content.aggregate():
+        html = item.html()
+        if html is not None and item.hash in hashes[:20]:
+            with open(f"samples/{item.hash}.html", "x", encoding="utf-8") as f:
+                f.write(html)
+# Treat saved HTML as untrusted sample data; do not render it in a browser.
 ```
 
 ## Errors

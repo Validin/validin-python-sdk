@@ -46,7 +46,7 @@ core fields present: true
 
 # subdomains in bulk (one request each); an IP is refused before any request
 bulk: true
-subdomains of an IP: raised ValueError: subdomains requires a domain
+subdomains of an IP: raised UnsupportedIndicatorError: subdomains requires a domain
 
 # a reputation row has the core fields
 row:
@@ -155,7 +155,7 @@ errors:
 truncated: true
 
 # host_responses has no string route: a STRING indicator raises before any request
-host_responses(STRING): raised ValueError: host_responses supports domain, ip, cidr, or hash indicators
+host_responses(STRING): raised UnsupportedIndicatorError: host_responses supports domain, ip, cidr, or hash indicators
 [exit 0]
 
 == REQUESTS ==

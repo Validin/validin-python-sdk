@@ -53,6 +53,14 @@ class ValidinError(Exception):
     """Base exception for SDK errors."""
 
 
+class UnsupportedIndicatorError(ValidinError, ValueError):
+    """An indicator of a type the method can't look up (e.g. an IP passed to ``certificates``).
+
+    A ``ValueError`` for compatibility. In a bulk call it is collected in
+    ``ResultSet.errors`` (code ``unsupported_indicator``) and the batch continues.
+    """
+
+
 class ApiError(ValidinError):
     """Raised when the Validin API returns a non-success response."""
 

@@ -4,52 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Mapping, Optional
 
+from ._dates import parse_timestamp as _parse_timestamp
+from ._inputs import optional_str as _coerce_str, optional_int as _coerce_int
 from ._record import core_fields
-
-
-def _coerce_str(value: Any) -> Optional[str]:
-    if value in (None, ""):
-        return None
-    return str(value)
-
-
-def _coerce_int(value: Any) -> Optional[int]:
-    if value in (None, ""):
-        return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _parse_timestamp(value: Any) -> Optional[datetime]:
-    if value in (None, ""):
-        return None
-
-    if isinstance(value, datetime):
-        return value
-
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, tz=timezone.utc)
-
-    if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return None
-        if stripped.endswith("Z"):
-            stripped = stripped[:-1] + "+00:00"
-        try:
-            return datetime.fromisoformat(stripped)
-        except ValueError:
-            try:
-                return datetime.fromtimestamp(float(stripped), tz=timezone.utc)
-            except ValueError:
-                return None
-
-    return None
 
 
 def _extract_key_value(value: Any) -> Any:

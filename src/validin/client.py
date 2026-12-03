@@ -5,19 +5,22 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Sequence
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
+from functools import partial
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Pattern, Union
 from urllib.parse import urljoin
 
 import requests
 
+from ._dates import date_window, normalize_date
+from ._inputs import is_many as _is_bulk
 from . import _clock as time_module
 from .annotation_record import AnnotationRecord
 from .certificate_record import CertificateRecord
 from .content import CONTENT_KINDS, Content
 from .enriched_indicator import EnrichedIndicator
 from .dns_record import DNSRecord
-from .errors import ApiError, AuthError, api_error
+from .errors import ApiError, AuthError, UnsupportedIndicatorError, api_error
 from .host_response_record import HostResponse, HostResponseRecord
 from .indicator import Indicator, IndicatorType
 from .lookalike_record import LookalikeRecord
@@ -29,6 +32,7 @@ from .projects_api import ProjectsMixin
 from .registration import normalize_registration_field
 from .threats_api import ThreatsMixin
 from .registration_record import RegistrationRecord
+from ._pacing import MAX_BULK_QUERIES_PER_SECOND, _BulkPacer
 from .result_set import ResultSet
 from .scan import ScanJob
 from .scan_record import ScanRecord
@@ -36,8 +40,6 @@ from .subdomain_record import SubdomainRecord
 from .yara_match_record import YaraMatchRecord
 
 DEFAULT_BASE_URL = "https://app.validin.com"
-MAX_BULK_QUERIES_PER_SECOND = 5
-_BULK_QUERY_INTERVAL_SECONDS = 1.0 / MAX_BULK_QUERIES_PER_SECOND
 DEFAULT_BULK_MAX_RETRIES = 2
 DEFAULT_BULK_RETRY_BACKOFF_SECONDS = 0.5
 DEFAULT_BULK_RETRY_STATUS_CODES = frozenset({408, 425, 429, 500, 502, 503, 504})
@@ -46,33 +48,6 @@ DEFAULT_YARA_MATCHES_PAGE_SIZE = 1000
 MAX_SUBMITTED_DOMAINS = 10_000
 # Failures that would hit every query in a batch, so a bulk run stops on them.
 _BULK_FATAL_STATUS_CODES = frozenset({401, 429})
-
-
-def _normalize_timestamp(value: Optional[Union[str, int, float, datetime, date]]) -> Optional[str]:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        return value.isoformat()
-    if isinstance(value, date):
-        return datetime.combine(value, time.min).isoformat()
-    if isinstance(value, (int, float)):
-        return str(int(value))
-    return str(value)
-
-
-def _normalize_date_filter(value: Optional[Union[str, int, float, datetime, date]]) -> Optional[str]:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        return value.date().isoformat()
-    if isinstance(value, date):
-        return value.isoformat()
-    text = str(value).strip()
-    return text or None
-
-
-def _is_bulk(value: Any) -> bool:
-    return isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray, Indicator))
 
 
 def _ensure_scheme(url: str) -> str:
@@ -147,33 +122,13 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         categories_include: Optional[Iterable[str]] = None,
         exclude_nx: Optional[bool] = None,
     ) -> ResultSet:
-        if _is_bulk(indicator):
-            return self._run_bulk_query(
-                indicator,
-                lambda item: self._dns_history_single(
-                    item,
-                    limit=limit,
-                    first_seen=first_seen,
-                    last_seen=last_seen,
-                    lookback=lookback,
-                    annotate=annotate,
-                    wildcard=wildcard,
-                    categories_include=categories_include,
-                    exclude_nx=exclude_nx,
-                ),
-            )
-
-        return self._dns_history_single(
-            indicator,
-            limit=limit,
-            first_seen=first_seen,
-            last_seen=last_seen,
-            lookback=lookback,
-            annotate=annotate,
-            wildcard=wildcard,
-            categories_include=categories_include,
-            exclude_nx=exclude_nx,
+        run = partial(
+            self._dns_history_single,
+            limit=limit, first_seen=first_seen, last_seen=last_seen,
+            lookback=lookback, annotate=annotate, wildcard=wildcard,
+            categories_include=categories_include, exclude_nx=exclude_nx,
         )
+        return self._run_bulk_query(indicator, run) if _is_bulk(indicator) else run(indicator)
 
     def _dns_history_single(
         self,
@@ -202,7 +157,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         )
         path = self._dns_history_path(indicator_obj)
         payload = self._get(path, params=params or None)
-        return self._build_dns_result_set(payload, indicator_obj)
+        return self._build_typed_result_set(payload, indicator_obj, DNSRecord)
 
     def extra_history(
         self,
@@ -217,33 +172,13 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         categories_include: Optional[Iterable[str]] = None,
         exclude_nx: Optional[bool] = None,
     ) -> ResultSet:
-        if _is_bulk(indicator):
-            return self._run_bulk_query(
-                indicator,
-                lambda item: self._extra_history_single(
-                    item,
-                    limit=limit,
-                    first_seen=first_seen,
-                    last_seen=last_seen,
-                    lookback=lookback,
-                    annotate=annotate,
-                    wildcard=wildcard,
-                    categories_include=categories_include,
-                    exclude_nx=exclude_nx,
-                ),
-            )
-
-        return self._extra_history_single(
-            indicator,
-            limit=limit,
-            first_seen=first_seen,
-            last_seen=last_seen,
-            lookback=lookback,
-            annotate=annotate,
-            wildcard=wildcard,
-            categories_include=categories_include,
-            exclude_nx=exclude_nx,
+        run = partial(
+            self._extra_history_single,
+            limit=limit, first_seen=first_seen, last_seen=last_seen,
+            lookback=lookback, annotate=annotate, wildcard=wildcard,
+            categories_include=categories_include, exclude_nx=exclude_nx,
         )
+        return self._run_bulk_query(indicator, run) if _is_bulk(indicator) else run(indicator)
 
     def _extra_history_single(
         self,
@@ -272,7 +207,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         )
         path = self._extra_history_path(indicator_obj)
         payload = self._get(path, params=params or None)
-        return self._build_dns_result_set(payload, indicator_obj)
+        return self._build_typed_result_set(payload, indicator_obj, DNSRecord)
 
     def host_responses(
         self,
@@ -320,7 +255,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         )
         path = self._host_responses_path(indicator_obj)
         payload = self._get(path, params=params or None)
-        return self._build_host_response_result_set(payload, indicator_obj)
+        return self._build_typed_result_set(payload, indicator_obj, HostResponseRecord)
 
     def enrich(
         self,
@@ -402,24 +337,12 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         lookback: Optional[int] = None,
         time_format: Optional[str] = None,
     ) -> ResultSet:
-        if _is_bulk(indicator):
-            return self._run_bulk_query(
-                indicator,
-                lambda item: self._certificates_single(
-                    item, wildcard=wildcard, limit=limit, first_seen=first_seen,
-                    last_seen=last_seen, lookback=lookback, time_format=time_format,
-                ),
-            )
-
-        return self._certificates_single(
-            indicator,
-            wildcard=wildcard,
-            limit=limit,
-            first_seen=first_seen,
-            last_seen=last_seen,
-            lookback=lookback,
-            time_format=time_format,
+        run = partial(
+            self._certificates_single,
+            wildcard=wildcard, limit=limit, first_seen=first_seen,
+            last_seen=last_seen, lookback=lookback, time_format=time_format,
         )
+        return self._run_bulk_query(indicator, run) if _is_bulk(indicator) else run(indicator)
 
     def _certificates_single(
         self,
@@ -434,7 +357,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
     ) -> ResultSet:
         indicator_obj = self._coerce_indicator(indicator)
         if indicator_obj.type != IndicatorType.DOMAIN:
-            raise ValueError("certificates only supports domain indicators")
+            raise UnsupportedIndicatorError("certificates only supports domain indicators")
 
         params = self._build_certificates_params(
             wildcard=wildcard,
@@ -445,7 +368,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             time_format=time_format,
         )
         payload = self._get(self._certificates_path(indicator_obj), params=params or None)
-        return self._build_certificate_result_set(payload, indicator_obj)
+        return self._build_typed_result_set(payload, indicator_obj, CertificateRecord)
 
     def ptr_history(
         self,
@@ -459,31 +382,13 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         wildcard: Optional[bool] = None,
         time_format: Optional[str] = None,
     ) -> ResultSet:
-        if _is_bulk(indicator):
-            return self._run_bulk_query(
-                indicator,
-                lambda item: self._ptr_history_single(
-                    item,
-                    limit=limit,
-                    first_seen=first_seen,
-                    last_seen=last_seen,
-                    lookback=lookback,
-                    annotate=annotate,
-                    wildcard=wildcard,
-                    time_format=time_format,
-                ),
-            )
-
-        return self._ptr_history_single(
-            indicator,
-            limit=limit,
-            first_seen=first_seen,
-            last_seen=last_seen,
-            lookback=lookback,
-            annotate=annotate,
-            wildcard=wildcard,
+        run = partial(
+            self._ptr_history_single,
+            limit=limit, first_seen=first_seen, last_seen=last_seen,
+            lookback=lookback, annotate=annotate, wildcard=wildcard,
             time_format=time_format,
         )
+        return self._run_bulk_query(indicator, run) if _is_bulk(indicator) else run(indicator)
 
     def _ptr_history_single(
         self,
@@ -499,7 +404,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
     ) -> ResultSet:
         indicator_obj = self._coerce_indicator(indicator)
         if indicator_obj.type not in {IndicatorType.DOMAIN, IndicatorType.IP, IndicatorType.CIDR}:
-            raise ValueError("ptr_history only supports domain, ip, or cidr indicators")
+            raise UnsupportedIndicatorError("ptr_history only supports domain, ip, or cidr indicators")
 
         params = self._build_ptr_history_params(
             limit=limit,
@@ -513,7 +418,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         )
         path = self._ptr_history_path(indicator_obj)
         payload = self._get(path, params=params or None)
-        return self._build_dns_result_set(payload, indicator_obj)
+        return self._build_typed_result_set(payload, indicator_obj, DNSRecord)
 
     def start_scan(
         self,
@@ -718,7 +623,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         if isinstance(indicator, str):
             indicator = Indicator.from_str(indicator[2:] if indicator.startswith("*.") else indicator)
         if indicator.type != IndicatorType.DOMAIN:
-            raise ValueError("subdomains requires a domain")
+            raise UnsupportedIndicatorError("subdomains requires a domain")
         params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = int(limit)
@@ -767,33 +672,13 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         :data:`validin.REGISTRATION_FIELDS`) in that field only. With ``field``
         every value is searched as text, including ones that look like domains.
         """
-        if _is_bulk(indicator):
-            return self._run_bulk_query(
-                indicator,
-                lambda item: self._registration_history_single(
-                    item,
-                    limit=limit,
-                    first_seen=first_seen,
-                    last_seen=last_seen,
-                    lookback=lookback,
-                    annotate=annotate,
-                    wildcard=wildcard,
-                    include_fields=include_fields,
-                    field=field,
-                ),
-            )
-
-        return self._registration_history_single(
-            indicator,
-            limit=limit,
-            first_seen=first_seen,
-            last_seen=last_seen,
-            lookback=lookback,
-            annotate=annotate,
-            wildcard=wildcard,
-            include_fields=include_fields,
-            field=field,
+        run = partial(
+            self._registration_history_single,
+            limit=limit, first_seen=first_seen, last_seen=last_seen,
+            lookback=lookback, annotate=annotate, wildcard=wildcard,
+            include_fields=include_fields, field=field,
         )
+        return self._run_bulk_query(indicator, run) if _is_bulk(indicator) else run(indicator)
 
     def get_registration_history(
         self,
@@ -832,7 +717,8 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         Returns :class:`RegistrationRecord` objects like
         :meth:`registration_history`. With ``normalize=False`` the parsed
         fields are sparse and the registry's response is kept in each record's
-        ``raw["rdap"]`` (JSON) or ``raw["whois"]`` (text).
+        ``raw["rdap"]`` (JSON) or ``raw["whois"]`` (text), which ``to_dict()``
+        (and so the CLI's ``--raw``) emits under ``raw``.
 
         Domains are looked up at their registered domain (``a.b.example.com``
         queries ``example.com``). The API waits up to 30 seconds for the
@@ -850,11 +736,11 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             elif indicator_obj.type in self._IP_LIKE:
                 path = f"api/axon/ip/registration/live/{indicator_obj.value}"
             else:
-                raise ValueError("live_registration supports domain, ip, or cidr indicators")
+                raise UnsupportedIndicatorError("live_registration supports domain, ip, or cidr indicators")
             params = {"mode": mode, "normalize": "true" if normalize else "false"}
             payload = self._get(path, params=params)
             records = [
-                RegistrationRecord.from_live(item, indicator=indicator_obj, mode=mode)
+                RegistrationRecord.from_live(item, indicator=indicator_obj, mode=mode, normalize=normalize)
                 for item in (payload.get("records") or [])
                 if isinstance(item, Mapping)
             ]
@@ -896,7 +782,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         kind = str(kind).strip().lower()
         if kind not in CONTENT_KINDS:
             raise ValueError(f"kind must be one of {', '.join(CONTENT_KINDS)}")
-        day = _normalize_date_filter(date)
+        day = normalize_date(date)
 
         def run(item):
             return self._fetch_content_single(item, kind=kind, date=day, include_parsed=include_parsed)
@@ -930,7 +816,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             indicator = Indicator(text, IndicatorType.STRING)
         indicator_obj, wildcard = self._coerce_dns_like_indicator(indicator, wildcard=wildcard)
         if indicator_obj.type not in {IndicatorType.DOMAIN, IndicatorType.STRING}:
-            raise ValueError("registration_history only supports domain or string indicators")
+            raise UnsupportedIndicatorError("registration_history only supports domain or string indicators")
 
         params = self._build_registration_history_params(
             limit=limit,
@@ -949,8 +835,8 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         payload = self._get(path, params=params or None)
         # A field search returns the domains whose registration matched, so
         # their keys are domains whatever the searched text looked like.
-        return self._build_registration_result_set(
-            payload, indicator_obj, key_type=IndicatorType.DOMAIN if field_name else None)
+        return self._build_typed_result_set(
+            payload, indicator_obj, RegistrationRecord, key_type=IndicatorType.DOMAIN if field_name else None)
 
     def yara_matches(
         self,
@@ -1060,7 +946,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         child_sets = []
         requested = []
         errors: List[dict] = []
-        last_query_started_at: Optional[float] = None
+        pacer = _BulkPacer()
 
         for item in indicators:
             try:
@@ -1071,10 +957,11 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
                 continue
 
             try:
-                child_set, last_query_started_at = self._run_bulk_attempts(
-                    lambda: executor(indicator_obj),
-                    last_query_started_at,
-                )
+                child_set = self._run_bulk_attempts(lambda: executor(indicator_obj), pacer)
+            except UnsupportedIndicatorError as exc:
+                errors.append({"indicator": str(indicator_obj), "code": "unsupported_indicator",
+                               "status": None, "message": str(exc)})
+                continue
             except ApiError as exc:
                 if isinstance(exc, AuthError) or exc.status_code in _BULK_FATAL_STATUS_CODES:
                     raise
@@ -1114,22 +1001,18 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         payload = self._get(path, params=params or None)
         return Content.from_payload(payload, kind=kind)
 
-    def _run_bulk_attempts(
-        self,
-        executor: Callable[[], Any],
-        last_query_started_at: Optional[float],
-    ) -> tuple[Any, float]:
-        """Run ``executor`` at most 5/s, retrying transient failures with backoff."""
+    def _run_bulk_attempts(self, executor: Callable[[], Any], pacer: "_BulkPacer") -> Any:
+        """Run ``executor`` at most 5/s, retrying transient failures with backoff.
+
+        ``pacer`` is shared across a batch and records every request start,
+        including ones that fail, so a run of errors can't burst past the limit.
+        """
         attempts = 0
 
         while True:
-            if last_query_started_at is not None:
-                remaining = (last_query_started_at + _BULK_QUERY_INTERVAL_SECONDS) - time_module.monotonic()
-                if remaining > 0:
-                    time_module.sleep(remaining)
-            last_query_started_at = time_module.monotonic()
+            pacer.wait()
             try:
-                return executor(), last_query_started_at
+                return executor()
             except (ApiError, requests.RequestException) as exc:
                 attempts += 1
                 if not self._should_retry_bulk_exception(exc, attempts):
@@ -1167,7 +1050,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
                 raise ValueError(f"HostResponse must include {field_name} to fetch {kind} content")
         elif isinstance(value, Indicator):
             if value.type not in (IndicatorType.HASH, IndicatorType.STRING):
-                raise ValueError("fetch_content requires a hash indicator")
+                raise UnsupportedIndicatorError("fetch_content requires a hash indicator")
             text = value.value
         else:
             text = str(value).strip()
@@ -1191,7 +1074,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
 
         if isinstance(target, Indicator):
             if target.type != IndicatorType.DOMAIN:
-                raise ValueError("lookalikes only supports domain indicators or regex targets")
+                raise UnsupportedIndicatorError("lookalikes only supports domain indicators or regex targets")
             return None, target.value
 
         text = str(target).strip()
@@ -1227,7 +1110,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             return f"api/axon/ip/crawl/history/{indicator.value}"
         if indicator.type == IndicatorType.HASH:
             return f"api/axon/hash/crawl/history/{indicator.value}"
-        raise ValueError(
+        raise UnsupportedIndicatorError(
             "host_responses supports domain, ip, cidr, or hash indicators"
         )
 
@@ -1236,7 +1119,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             return f"api/axon/domain/reputation/quick/{indicator.value}"
         if indicator.type == IndicatorType.IP:
             return f"api/axon/ip/reputation/quick/{indicator.value}"
-        raise ValueError(f"{method} only supports domain or ip indicators")
+        raise UnsupportedIndicatorError(f"{method} only supports domain or ip indicators")
 
     def _extra_history_path(self, indicator: Indicator) -> str:
         if indicator.type == IndicatorType.DOMAIN:
@@ -1260,7 +1143,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             return f"api/axon/domain/dns/hostname/{indicator.value}"
         if indicator.type in cls._IP_LIKE:
             return f"api/axon/ip/dns/hostname/{indicator.value}"
-        raise ValueError("ptr_history only supports domain, ip, or cidr indicators")
+        raise UnsupportedIndicatorError("ptr_history only supports domain, ip, or cidr indicators")
 
     @staticmethod
     def _scan_results_path(scan_id: str) -> str:
@@ -1290,15 +1173,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = int(limit)
-        if lookback is not None:
-            params["lookback"] = int(lookback)
-        else:
-            normalized_first_seen = _normalize_timestamp(first_seen)
-            normalized_last_seen = _normalize_timestamp(last_seen)
-            if normalized_first_seen is not None:
-                params["first_seen"] = normalized_first_seen
-            if normalized_last_seen is not None:
-                params["last_seen"] = normalized_last_seen
+        params.update(date_window(first_seen, last_seen, lookback))
 
         if annotate is not None:
             params["annotate"] = "intel" if annotate else annotate
@@ -1330,13 +1205,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = int(limit)
-        if lookback is not None:
-            params["lookback"] = int(lookback)
-        else:
-            for name, value in (("first_seen", first_seen), ("last_seen", last_seen)):
-                normalized = _normalize_timestamp(value)
-                if normalized is not None:
-                    params[name] = normalized
+        params.update(date_window(first_seen, last_seen, lookback))
         if annotate is not None:
             params["annotate"] = "intel" if annotate else annotate
         if indicator.type == IndicatorType.STRING:
@@ -1358,15 +1227,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = int(limit)
-        if lookback is not None:
-            params["lookback"] = int(lookback)
-        else:
-            normalized_first_seen = _normalize_timestamp(first_seen)
-            normalized_last_seen = _normalize_timestamp(last_seen)
-            if normalized_first_seen is not None:
-                params["first_seen"] = normalized_first_seen
-            if normalized_last_seen is not None:
-                params["last_seen"] = normalized_last_seen
+        params.update(date_window(first_seen, last_seen, lookback))
 
         if annotate is not None:
             params["annotate"] = "intel" if annotate else annotate
@@ -1395,17 +1256,9 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             params["wildcard"] = wildcard
         if limit is not None:
             params["limit"] = self._bounded_int(limit, 1, 20000, "limit")
-        if lookback is not None:
-            params["lookback"] = int(lookback)
-            if params["lookback"] < 1:
-                raise ValueError("lookback must be >= 1")
-        else:
-            normalized_first_seen = _normalize_date_filter(first_seen)
-            normalized_last_seen = _normalize_date_filter(last_seen)
-            if normalized_first_seen is not None:
-                params["first_seen"] = normalized_first_seen
-            if normalized_last_seen is not None:
-                params["last_seen"] = normalized_last_seen
+        if lookback is not None and int(lookback) < 1:
+            raise ValueError("lookback must be >= 1")
+        params.update(date_window(first_seen, last_seen, lookback, date_only=True))
 
         if time_format is not None:
             normalized_time_format = str(time_format).strip().lower()
@@ -1430,17 +1283,9 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = self._bounded_int(limit, 1, 20000, "limit")
-        if lookback is not None:
-            params["lookback"] = int(lookback)
-            if params["lookback"] < 1:
-                raise ValueError("lookback must be >= 1")
-        else:
-            normalized_first_seen = _normalize_date_filter(first_seen)
-            normalized_last_seen = _normalize_date_filter(last_seen)
-            if normalized_first_seen is not None:
-                params["first_seen"] = normalized_first_seen
-            if normalized_last_seen is not None:
-                params["last_seen"] = normalized_last_seen
+        if lookback is not None and int(lookback) < 1:
+            raise ValueError("lookback must be >= 1")
+        params.update(date_window(first_seen, last_seen, lookback, date_only=True))
 
         if annotate is not None:
             params["annotate"] = "intel" if annotate else annotate
@@ -1483,36 +1328,19 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             params["sort_order"] = sort_order
 
         # These filter on the response date and are documented as YYYY-MM-DD.
-        normalized_first_seen = _normalize_date_filter(first_seen)
-        normalized_last_seen = _normalize_date_filter(last_seen)
-        if normalized_first_seen is not None:
-            params["first_seen"] = normalized_first_seen
-        if normalized_last_seen is not None:
-            params["last_seen"] = normalized_last_seen
+        params.update(date_window(first_seen, last_seen, date_only=True))
         return params
 
     def _get(self, path: str, *, params: Optional[Mapping[str, Any]] = None) -> Mapping[str, Any]:
         url = urljoin(self.base_url, path)
-        response = self.session.get(url, params=params, timeout=self.timeout)
-
-        if hasattr(response, "ok") and not response.ok:
-            raise api_error(
-                getattr(response, "status_code", 500),
-                getattr(response, "text", ""),
-                url,
-            )
-
-        try:
-            response.raise_for_status()
-        except requests.HTTPError as exc:
-            raise api_error(response.status_code, response.text, url) from exc
-
-        return response.json()
+        return self._decode_response(self.session.get(url, params=params, timeout=self.timeout), url)
 
     def _post(self, path: str, *, data: Optional[Mapping[str, Any]] = None) -> Mapping[str, Any]:
         url = urljoin(self.base_url, path)
-        response = self.session.post(url, json=data, timeout=self.timeout)
+        return self._decode_response(self.session.post(url, json=data, timeout=self.timeout), url)
 
+    @staticmethod
+    def _decode_response(response: requests.Response, url: str) -> Mapping[str, Any]:
         if hasattr(response, "ok") and not response.ok:
             raise api_error(
                 getattr(response, "status_code", 500),
@@ -1527,123 +1355,26 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
 
         return response.json()
 
-    def _build_dns_result_set(self, payload: Mapping[str, Any], indicator: Indicator) -> ResultSet:
-        records_data = payload.get("records", {}) or {}
-        records = []
-        for record_type, items in records_data.items():
-            for item in items or []:
-                if not isinstance(item, Mapping):
-                    continue
-                records.append(
-                    DNSRecord.from_api(
-                        record_type,
-                        item,
-                        query_indicator_type=indicator.type,
-                    )
-                )
-
-        records_returned = payload.get("records_returned")
-        if records_returned is None:
-            records_returned = sum(len(items or []) for items in records_data.values())
-
-        metadata = {
-            "query_key": payload.get("query_key", indicator.value),
-            "query_opts": payload.get("query_opts", {}),
-            "status": payload.get("status"),
-            "records_returned": int(records_returned),
-            "limited": bool(payload.get("limited", False)),
-            "raw": dict(payload),
-        }
-        return ResultSet(records=records, metadata=metadata)
-
-    def _build_host_response_result_set(
-        self,
+    @staticmethod
+    def _build_typed_result_set(
         payload: Mapping[str, Any],
         indicator: Indicator,
-    ) -> ResultSet:
-        records_data = payload.get("records", {}) or {}
-        records = []
-        for record_type, items in records_data.items():
-            for item in items or []:
-                if not isinstance(item, Mapping):
-                    continue
-                records.append(
-                    HostResponseRecord.from_api(
-                        record_type,
-                        item,
-                        query_indicator_type=indicator.type,
-                    )
-                )
-
-        records_returned = payload.get("records_returned")
-        if records_returned is None:
-            records_returned = sum(len(items or []) for items in records_data.values())
-
-        metadata = {
-            "query_key": payload.get("query_key", indicator.value),
-            "query_opts": payload.get("query_opts", {}),
-            "status": payload.get("status"),
-            "records_returned": int(records_returned),
-            "limited": bool(payload.get("limited", False)),
-            "raw": dict(payload),
-        }
-        return ResultSet(records=records, metadata=metadata)
-
-    def _build_content(self, payload: Mapping[str, Any]) -> Content:
-        return Content.from_payload(payload)
-
-    def _build_registration_result_set(
-        self,
-        payload: Mapping[str, Any],
-        indicator: Indicator,
+        record_cls: Any,
         key_type: Optional[IndicatorType] = None,
     ) -> ResultSet:
+        """Result set for payloads shaped ``{"records": {record_type: [item, ...]}}``.
+
+        ``records_returned`` is the portal's count when it sends one, else the
+        number of items received (malformed items included).
+        """
         records_data = payload.get("records", {}) or {}
-        records = []
-        for record_type, items in records_data.items():
-            for item in items or []:
-                if not isinstance(item, Mapping):
-                    continue
-                records.append(
-                    RegistrationRecord.from_api(
-                        record_type,
-                        item,
-                        query_indicator_type=key_type or indicator.type,
-                    )
-                )
-
-        records_returned = payload.get("records_returned")
-        if records_returned is None:
-            records_returned = sum(len(items or []) for items in records_data.values())
-
-        metadata = {
-            "query_key": payload.get("query_key", indicator.value),
-            "query_opts": payload.get("query_opts", {}),
-            "status": payload.get("status"),
-            "records_returned": int(records_returned),
-            "limited": bool(payload.get("limited", False)),
-            "raw": dict(payload),
-        }
-        return ResultSet(records=records, metadata=metadata)
-
-    def _build_certificate_result_set(
-        self,
-        payload: Mapping[str, Any],
-        indicator: Indicator,
-    ) -> ResultSet:
-        records_data = payload.get("records", {}) or {}
-        records = []
-        for record_type, items in records_data.items():
-            for item in items or []:
-                if not isinstance(item, Mapping):
-                    continue
-                records.append(
-                    CertificateRecord.from_api(
-                        record_type,
-                        item,
-                        query_indicator_type=indicator.type,
-                    )
-                )
+        query_type = key_type or indicator.type
+        records = [
+            record_cls.from_api(record_type, item, query_indicator_type=query_type)
+            for record_type, items in records_data.items()
+            for item in items or []
+            if isinstance(item, Mapping)
+        ]
 
         records_returned = payload.get("records_returned")
         if records_returned is None:
@@ -1701,7 +1432,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
     ) -> ResultSet:
         page = 0
         payloads = []
-        last_query_started_at: Optional[float] = None
+        pacer = _BulkPacer()
 
         while True:
             params = self._build_yara_matches_params(
@@ -1713,9 +1444,9 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
                 sort_by=sort_by,
                 sort_order=sort_order,
             )
-            payload, last_query_started_at = self._run_bulk_attempts(
+            payload = self._run_bulk_attempts(
                 lambda: self._get(self._yara_matches_path(project_id, rule_id), params=params),
-                last_query_started_at,
+                pacer,
             )
             payloads.append(payload)
 

@@ -1,7 +1,7 @@
 # 0: success, including an empty result
 $ validin dns example.com
 [stdout]
-{"command":"dns","query":{"indicators":["example.com"],"limit":100},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"A","value":"93.184.215.14","value_type":"ip","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00"}],"errors":[]}
+{"command":"dns","query":{"indicators":["example.com"],"limit":100},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"A","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"93.184.215.14","value_type":"ip"}],"errors":[]}
 [exit 0]
 [requests]
 GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
@@ -16,7 +16,7 @@ GET /api/axon/domain/dns/history/empty.example?limit=100 -> 200
 # 5: some indicators failed, the rest are returned
 $ validin dns example.com bad.example
 [stdout]
-{"command":"dns","query":{"indicators":["example.com","bad.example"],"limit":100},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"A","value":"93.184.215.14","value_type":"ip","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00"}],"errors":[{"indicator":"bad.example","code":"forbidden","status":403,"message":"Not a valid domain"}]}
+{"command":"dns","query":{"indicators":["example.com","bad.example"],"limit":100},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"A","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"93.184.215.14","value_type":"ip"}],"errors":[{"indicator":"bad.example","code":"forbidden","status":403,"message":"Not a valid domain"}]}
 [exit 5]
 [requests]
 GET /api/axon/domain/dns/history/example.com?limit=100 -> 200

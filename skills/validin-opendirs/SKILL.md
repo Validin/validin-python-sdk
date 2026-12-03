@@ -1,6 +1,6 @@
 ---
 name: validin-opendirs
-description: Open directories crawled by Validin. Covers finding exposed directory listings on a host, searching crawls by file attributes, finding where a file hash was hosted, browsing a captured directory tree, and safely downloading captured files. Uses `validin opendirs lookup|query|files|url|ls|show|get`. Triggers include "open directory", "exposed files", "directory listing", "where was this hash hosted", "malware staging server", "find servers hosting .exe", "download sample from open dir".
+description: Search and browse open-directory captures in Validin, locate hosting infrastructure by file hash or captured URL, and retrieve samples when needed. Use for exposed-file and malware-distribution research, not live filesystem browsing.
 ---
 
 # Open directories
@@ -44,4 +44,4 @@ Rules:
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin opendirs <subcommand> --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin opendirs <subcommand> --help`.

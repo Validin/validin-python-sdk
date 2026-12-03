@@ -1,6 +1,6 @@
 ---
 name: validin-dns
-description: Passive DNS history from Validin. Covers resolutions for a domain, IP or CIDR, co-hosted domains on an IP, TXT/MX/SOA/SRV/HTTPS records, reverse PTR history, TXT-value hunts, and subdomain enumeration. Uses `validin dns` and `validin subdomains`. Triggers include "DNS history", "passive DNS", "what resolved to this IP", "co-hosted domains", "PTR", "TXT records", "MX history", "find domains with this TXT token", "subdomains of", "fast flux".
+description: Query Validin passive DNS, reverse PTR, extra records such as TXT and MX, and known subdomains. Use for historical resolutions, co-hosting, DNS-token pivots, or subdomain enumeration; results are historical observations, not live DNS checks.
 ---
 
 # Passive DNS
@@ -46,15 +46,15 @@ validin subdomains example.com --limit 1000 --annotate --json
 validin subdomains example.com -o list | validin dns - --json   # resolve them all
 ```
 
-Takes a registered domain. Look for operational naming such as `api.`, `panel.`, `gate.`, `cdn.` and `update.`, and for subdomains that resolve to different infrastructure than the apex.
+Takes a registered domain. Results are alphabetical: a limited response is not the newest set. Look for operational naming such as `api.`, `panel.`, `gate.`, `cdn.` and `update.`, and for subdomains that resolve to different infrastructure than the apex.
 
 ## Interpreting DNS history
 
 - **Co-hosting:** many domains on one IP is a signal only if the IP is not a CDN, shared hosting or parking address. Check the IP with `validin reputation` first. Annotations with huge `val_popularity` mean "shared; don't pivot".
-- **Time matters:** only domains whose `first_seen`/`last_seen` window overlaps the activity you're investigating are related. Filter with `--first-seen` / `--last-seen` rather than reading all history.
+- **Time matters:** overlap with the incident window is necessary context, not proof of a relationship. Explicit first/last-seen filters can exclude records spanning that window; retrieve broad enough history and compare observation bounds locally (see [date semantics](../validin-cli/references/evidence.md)). History does not prove current resolution.
 - **Fast flux:** many distinct A values for one domain over a short window, often with short-lived observations: `validin dns <domain> --types A --lookback 30 --json | jq '[.results[].value] | unique | length'`.
 - `truncated: true` is common on popular IPs. Narrow by date before raising `--limit`.
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin dns --help` and `validin subdomains --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin dns --help` and `validin subdomains --help`.

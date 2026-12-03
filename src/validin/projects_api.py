@@ -7,8 +7,8 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from ipaddress import ip_address
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Union
-from urllib.parse import quote
 
+from ._inputs import is_many as _is_many, url_segment as _segment
 from .indicator import Indicator, IndicatorType
 from .project import PROJECT_TAGS, TLP_LEVELS, Project, ProjectIndicator, YaraRule
 from .result_set import ResultSet
@@ -44,17 +44,6 @@ _MAX_RESOURCE_NOTE = 4096
 
 _UNSET: Any = object()
 _RULE_NAME = re.compile(r"\brule\s+(\w+)")
-
-
-def _segment(value: Any, field: str) -> str:
-    text = str(value if value is not None else "").strip()
-    if not text:
-        raise ValueError(f"{field} must not be empty")
-    return quote(text, safe="")
-
-
-def _is_many(value: Any) -> bool:
-    return isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray, Indicator))
 
 
 def _check_choices(values: Iterable[str], allowed: Sequence[str], field: str) -> List[str]:

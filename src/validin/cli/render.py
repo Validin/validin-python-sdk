@@ -18,6 +18,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import shutil
 import sys
 from typing import Any, Iterable, Optional, Sequence, TextIO
@@ -40,10 +41,30 @@ def color_enabled(stream: TextIO) -> bool:
     return is_tty(stream) and not os.environ.get("NO_COLOR")
 
 
+# C0 controls, DEL and C1 controls. Records carry attacker-written text (page
+# titles, banners, open-directory filenames); printed raw, an ESC or a C1 CSI
+# can repaint the terminal or, via OSC 52, write the clipboard.
+_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f]")
+_C1_AND_DEL = re.compile("[\x7f-\x9f]")
+
+
+def _escape_control(match: "re.Match[str]") -> str:
+    return f"\\x{ord(match.group()):02x}"
+
+
+def safe_text(value: Any) -> str:
+    """``value`` as one line with every control character shown as ``\\xNN``."""
+    return _CONTROL.sub(_escape_control, str(value))
+
+
 def dumps(data: Any, *, pretty: bool) -> str:
     if pretty:
-        return json.dumps(data, indent=2, default=str, ensure_ascii=False)
-    return json.dumps(data, separators=(",", ":"), default=str, ensure_ascii=False)
+        text = json.dumps(data, indent=2, default=str, ensure_ascii=False)
+    else:
+        text = json.dumps(data, separators=(",", ":"), default=str, ensure_ascii=False)
+    # json escapes C0 itself; DEL and C1 pass through with ensure_ascii=False.
+    # Escaping them keeps the same JSON value and makes it safe to print.
+    return _C1_AND_DEL.sub(lambda m: f"\\u{ord(m.group()):04x}", text)
 
 
 # -- stdout -------------------------------------------------------------------
@@ -69,10 +90,12 @@ def render(
         for row in rows:
             out.write(dumps(row, pretty=False) + "\n")
     elif fmt == "csv":
-        _render_csv(rows, out)
+        _render_csv(rows, out, escape=is_tty(out))
     elif fmt == "list":
+        # In a pipe, values go out as they are; a terminal gets them escaped.
+        show = safe_text if is_tty(out) else str
         for value in _list_values(rows, list_field):
-            out.write(f"{value}\n")
+            out.write(f"{show(value)}\n")
     else:
         _render_table(rows, columns, out)
         _write_summary(envelope, err)
@@ -111,7 +134,7 @@ def _lookup(row: dict, path: str) -> Any:
     return value
 
 
-def _render_csv(rows: Sequence[dict], out: TextIO) -> None:
+def _render_csv(rows: Sequence[dict], out: TextIO, *, escape: bool = False) -> None:
     fieldnames: list = []
     for row in rows:
         for key in row:
@@ -120,10 +143,13 @@ def _render_csv(rows: Sequence[dict], out: TextIO) -> None:
     writer = csv.DictWriter(out, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n")
     writer.writeheader()
     for row in rows:
-        writer.writerow({
+        cells = {
             key: (dumps(value, pretty=False) if isinstance(value, (dict, list)) else value)
             for key, value in row.items()
-        })
+        }
+        if escape:
+            cells = {key: (safe_text(v) if isinstance(v, str) else v) for key, v in cells.items()}
+        writer.writerow(cells)
 
 
 # -- table --------------------------------------------------------------------
@@ -153,14 +179,14 @@ def _cell(column: str, value: Any) -> str:
         text = ", ".join(_scalar(column, item) for item in value)
     else:
         text = _scalar(column, value)
-    text = " ".join(text.split())
+    text = safe_text(" ".join(text.split()))
     return text if len(text) <= _MAX_CELL else text[: _MAX_CELL - 1] + "…"
 
 
 def _header(column: str) -> str:
     """``response.ip.value`` -> ``IP``: the last meaningful part of the path."""
     parts = [p for p in column.split(".") if p != "value"] or ["value"]
-    return parts[-1].upper()
+    return safe_text(parts[-1].upper())
 
 
 def _render_table(rows: Sequence[dict], columns: Sequence[str], out: TextIO) -> None:
@@ -211,8 +237,8 @@ def write_errors(errors: Sequence[dict], fmt: str, err: TextIO = None) -> None:
         if fmt in ("json", "jsonl"):
             err.write(dumps({"error": error}, pretty=False) + "\n")
         else:
-            subject = f"{error['indicator']}: " if error.get("indicator") else ""
-            err.write(f"error: {subject}{error.get('message')} [{error.get('code')}]\n")
+            subject = f"{safe_text(error['indicator'])}: " if error.get("indicator") else ""
+            err.write(f"error: {subject}{safe_text(error.get('message'))} [{safe_text(error.get('code'))}]\n")
 
 
 def write_note(message: str, fmt: str, err: TextIO = None) -> None:
@@ -221,7 +247,7 @@ def write_note(message: str, fmt: str, err: TextIO = None) -> None:
     if fmt in ("json", "jsonl"):
         err.write(dumps({"note": message}, pretty=False) + "\n")
     else:
-        err.write(f"note: {message}\n")
+        err.write(f"note: {safe_text(message)}\n")
 
 
 def write_fatal(error: dict, fmt: str, err: TextIO = None) -> None:
@@ -231,6 +257,6 @@ def write_fatal(error: dict, fmt: str, err: TextIO = None) -> None:
         err.write(dumps({"error": error}, pretty=False) + "\n")
     else:
         hint = error.get("hint")
-        err.write(f"error: {error.get('message')} [{error.get('code')}]\n")
+        err.write(f"error: {safe_text(error.get('message'))} [{safe_text(error.get('code'))}]\n")
         if hint:
-            err.write(f"hint: {hint}\n")
+            err.write(f"hint: {safe_text(hint)}\n")

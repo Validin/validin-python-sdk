@@ -1,6 +1,6 @@
 ---
 name: validin-web
-description: Web-layer intelligence from Validin. Covers HTTP(S) crawl history for a host, pivots on content fingerprints (body hash, header hash, banner hash) and finding where any value (domain, IP, hash, banner, title, certificate field) was seen on other hosts, the HTML behind a body hash, certificate transparency history, and live scans of a URL. Uses `validin crawl`, `validin pivots`, `validin content`, `validin certs` and `validin scan`. Triggers include "what was hosted on", "page title", "body hash", "header hash", "find servers serving the same page", "fingerprint pivot", "pivots", "shared attributes", "same server banner", "same title", "certificate history", "CT logs", "SANs", "scan this URL", "what does this site serve".
+description: Inspect Validin crawl and certificate history, pivot on observed HTTP fingerprints or attributes, and retrieve captured content. Also handles explicitly requested live URL scans; distinguish those from passive historical lookups.
 ---
 
 # Crawl, content, certificates and scans
@@ -72,7 +72,7 @@ validin certs example.com -o list                            # SHA-256 fingerpri
 validin certs example.com --json | jq -r '.results[].certificate.domains[]' | sort -u   # every SAN
 ```
 
-`certificate` has `common_name`, `cert_issuer`, `not_before`, `not_after`, `domains` (SANs), `fingerprint` and `fingerprint_sha256`. Certs often appear before DNS goes live, so new CT entries for a lookalike are an early warning. SANs shared across certs tie domains to one operator.
+`certificate` has `common_name`, `cert_issuer`, `not_before`, `not_after`, `domains` (SANs), `fingerprint` and `fingerprint_sha256`. Certs often appear before DNS goes live, so new CT entries for a lookalike are an early warning. Shared SANs are candidate links. CDN-managed certificates, shared hosting and certificate reuse can connect unrelated tenants; inspect context before inferring common control. Certificate validity dates are not observation dates.
 
 ## Live scan (contacts the target)
 
@@ -83,8 +83,8 @@ validin scan status "$id"
 validin scan start https://evil.example --wait --country DE --user-agent "Mozilla/5.0 ..." -p <project>
 ```
 
-Unlike everything else here, `scan start` makes Validin fetch the URL now, and the operator may see it. Use it when history is stale or missing, and confirm with the user first if the target might notice. `--country` (repeatable) and `--user-agent` / `--refer` help with cloaked kits that only serve to some visitors.
+Unlike everything else here, `scan start` makes Validin fetch the URL now, and the operator may see it. Use it within explicit live-scan authorization. Stale or missing history alone does not authorize target contact. `--country` (repeatable) and `--user-agent` / `--refer` help with cloaked kits that only serve to some visitors.
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin crawl --help`, `validin pivots --help`, `validin content --help`, `validin certs --help` and `validin scan --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin crawl --help`, `validin pivots --help`, `validin content --help`, `validin certs --help` and `validin scan --help`.

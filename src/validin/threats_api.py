@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import Any, Iterable, List, Mapping, Optional, Union
 from urllib.parse import quote
 
+from ._inputs import is_many
 from .result_set import ResultSet
 from .threat_record import ThreatGroup, ThreatIndicator, ThreatReport
 
@@ -77,6 +78,6 @@ class ThreatsMixin:
                 "raw": dict(payload),
             })
 
-        if isinstance(threat_key, Sequence) and not isinstance(threat_key, (str, bytes)):
+        if is_many(threat_key, (str, bytes)):
             return self._run_bulk_query(threat_key, run, coerce=normalize_threat_key)
         return run(normalize_threat_key(threat_key))

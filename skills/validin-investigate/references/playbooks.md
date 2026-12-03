@@ -1,6 +1,6 @@
 # Validin pivot playbooks
 
-Each playbook is a starting chain, not a script to run blindly. After each step, filter out generic values and check the time windows before going further (see the main skill's Loop and Pitfalls). Replace `<…>` placeholders. Add `--first-seen` / `--last-seen` around the activity window wherever you know it.
+Each playbook is a starting chain, not a script to run blindly. After each step, filter out generic values and check the time windows before going further (see the main skill's Loop and Pitfalls). Replace `<…>` placeholders. Preserve JSON and check errors/truncation before each fan-out using [evidence handling](../../validin-cli/references/evidence.md). Explicit first/last-seen filters are not interval-overlap filters. Commands below are alternatives to choose from, not a mandatory baseline.
 
 ## IP → infrastructure
 
@@ -56,7 +56,7 @@ validin dns <domain> --types A --lookback 30 -o list | validin dns - --ptr --jso
 validin dns <domain> --types A --lookback 30 -o list | validin dns - --lookback 30 --json   # sibling domains on the same pool
 ```
 
-Siblings that share several pool IPs inside the same window are likely the same botnet or service.
+Siblings sharing pool IPs are candidates; CDNs, load balancing and shared hosting can produce similar rotation. Compare distinctive content or other independent evidence before labeling fast flux or a botnet.
 
 ## Lookalike → campaign
 
@@ -67,7 +67,7 @@ validin dns - --types A --json < la.txt                     # shared IPs?
 validin crawl - --lookback 7 --json < la.txt                # shared titles/body hashes?
 ```
 
-Domains that agree on two or more of registrar/NS/date, IP, or body hash form the campaign core.
+Group these observations as candidate relationships. Registrar/NS/date and shared IPs can reflect provider defaults; a common kit can be reused by unrelated operators. Evaluate independence and contrary evidence before assigning campaign membership.
 
 ## Smishing infrastructure
 
@@ -87,11 +87,11 @@ Signature: registered recently, cert issued, little or no DNS yet, or a parking 
 ```bash
 validin lookalikes <brand.com> --lookback 14 -o list > new.txt
 validin certs - --lookback 14 --json < new.txt              # certs issued before DNS goes live
-validin dns - --json < new.txt                              # empty or NS-only → staging
+validin dns - --json < new.txt                              # empty or NS-only: intent remains unknown
 validin crawl - --lookback 14 --json < new.txt              # parking titles vs real content
 ```
 
-Put staging domains in a project tagged `suspected` so alerts fire when they go live.
+If the user requested monitoring, add reviewed candidates with an appropriate uncertainty tag and inspect alert settings. Do not infer pre-operational intent from missing observations alone.
 
 ## Malware distribution
 

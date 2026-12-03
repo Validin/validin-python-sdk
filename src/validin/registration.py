@@ -6,52 +6,17 @@ import re
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
+from functools import partial
 from typing import Any, Mapping, Optional
 from urllib.parse import urlparse
 
+from ._dates import parse_timestamp
+from ._inputs import optional_str as _coerce_str
 from .indicator import Indicator, IndicatorType
 
 
-def _coerce_str(value: Any) -> Optional[str]:
-    if value in (None, ""):
-        return None
-    return str(value)
-
-
-def _parse_timestamp(value: Any) -> Optional[datetime]:
-    if value in (None, ""):
-        return None
-
-    if isinstance(value, datetime):
-        return value
-
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, tz=timezone.utc)
-
-    if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return None
-        if stripped.endswith("Z"):
-            stripped = stripped[:-1] + "+00:00"
-        try:
-            parsed = datetime.fromisoformat(stripped)
-            # Snapshot dates ("2026-11-28") carry no zone; Validin dates are UTC.
-            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-        except ValueError:
-            pass
-        try:
-            return datetime.fromtimestamp(float(stripped), tz=timezone.utc)
-        except ValueError:
-            pass
-        # Live lookups stamp results in compact UTC form: 20260101T000000+00:00
-        try:
-            return datetime.strptime(stripped, "%Y%m%dT%H%M%S%z")
-        except ValueError:
-            return None
-
-    return None
+_parse_timestamp = partial(parse_timestamp, assume_utc=True, compact=True)
 
 
 def _coerce_domain_indicator(value: Any) -> Optional[Indicator]:

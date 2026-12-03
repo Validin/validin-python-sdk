@@ -1,6 +1,6 @@
 ---
 name: validin-projects
-description: Track indicators and run YARA in Validin projects. Covers creating projects, adding, tagging and annotating indicators, reading project alerts, writing and versioning YARA rules, retrohunting history, live tracking, and reading matches. Uses `validin project` and `validin yara`. Triggers include "add to project", "track these indicators", "tag as confirmed", "project alerts", "monitor these domains", "YARA rule", "retrohunt", "YARA matches", "track this rule".
+description: Manage Validin projects, indicators, alerts, sharing, and project YARA rules, retrohunts, and tracking. Use when the user requests persistence or monitoring, or wants existing project data; ordinary investigation does not imply permission to change shared state.
 ---
 
 # Projects and YARA
@@ -46,7 +46,7 @@ validin project delete-alerts <project> 3589 3590                  # alert_rowid
 ```
 
 - `alert-prefs --set` replaces the whole set; sources left out stop alerting. Show the user the current preferences before changing them.
-- `unalert` keeps the indicator in the project; `delete-alerts` erases alert history records. Both change what the team sees. Confirm first.
+- `unalert` keeps the indicator in the project; `delete-alerts` erases alert history records. Both change what the team sees. Apply the authorization rule above.
 
 ## Sharing (enterprise accounts)
 
@@ -96,10 +96,10 @@ validin yara delete <rule> -p <project> --yes                   # rule, versions
 ```
 
 - Match records carry `host`, `ip`, `path`, `title`, `hash`, `response_date`, `match_time` and `row_ids` (for `delete-matches`).
-- `yara delete` needs `--yes` and can't be undone; never pass `--yes` on your own initiative. Add `--html` for the matched HTML, which is large; use it only when needed.
+- `yara delete` needs `--yes` and can't be undone; never pass `--yes` on your own initiative. On `yara matches`, add `--html` for the matched HTML, which is large; use it only when needed.
 - Build rules from real samples. Collect HTML with `validin crawl` and `validin content` (see `validin-web`), write strings that are specific to the kit, then retrohunt a short window first to measure false positives before tracking.
-- `retrohunt --notify alert|alert_and_email` and `track` create ongoing notifications for the team. Confirm first.
+- `retrohunt --notify alert|alert_and_email` selects notifications when matches arrive; `track` starts ongoing matching. Keep notification and tracking choices within the user's request.
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin project <subcommand> --help` and `validin yara <subcommand> --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin project <subcommand> --help` and `validin yara <subcommand> --help`.

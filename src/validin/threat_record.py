@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, Mapping, Optional, Tuple
 
+from ._dates import parse_timestamp as _parse_timestamp
 from ._record import core_fields, iso
-from .dns_record import _parse_timestamp
 from .indicator import Indicator, IndicatorType
 
 

@@ -8,37 +8,20 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, List, Mapping, Optional, Union
 
-from ._record import core_fields as _core
+from ._dates import parse_timestamp
+from ._inputs import optional_int as _int
+from ._record import core_fields as _core, iso as _iso
 from .indicator import Indicator, IndicatorType
 
 
 def _ts(value: Any) -> Optional[datetime]:
-    if value in (None, ""):
-        return None
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, tz=timezone.utc)
-    text = str(value).strip()
-    if text.endswith("Z"):
-        text = text[:-1] + "+00:00"
-    try:
-        return datetime.fromisoformat(text)
-    except ValueError:
-        return None
-
-
-def _int(value: Any) -> Optional[int]:
-    try:
-        return None if value in (None, "") else int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _iso(value: Optional[datetime]) -> Optional[str]:
-    return value.isoformat() if value else None
+    # This endpoint also accepts date-like objects through their string form.
+    return parse_timestamp(value if isinstance(value, (int, float)) else str(value),
+                           numeric_strings=False)
 
 
 def _host_indicator(host: Optional[str], ip: Optional[str]) -> Optional[Indicator]:

@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional
-from urllib.parse import quote
+from ._inputs import url_segment
 
 _UNSET: Any = object()
 
 
 def _job_path(job_id: str, action: str) -> str:
-    text = str(job_id or "").strip()
-    if not text:
-        raise ValueError("job_id must not be empty")
-    return f"api/axon/bulk/jobs/{quote(text, safe='')}/{action}"
+    return f"api/axon/bulk/jobs/{url_segment(job_id or '', 'job_id')}/{action}"
 
 
 class BulkMixin:
@@ -26,10 +23,7 @@ class BulkMixin:
 
     def bulk_job_status(self, job_id: str) -> Mapping[str, Any]:
         """Status, progress and per-source result counts for one bulk search."""
-        text = str(job_id or "").strip()
-        if not text:
-            raise ValueError("job_id must not be empty")
-        return self._get(f"api/axon/bulk/status/{quote(text, safe='')}")
+        return self._get(f"api/axon/bulk/status/{url_segment(job_id or '', 'job_id')}")
 
     def edit_bulk_job(
         self,

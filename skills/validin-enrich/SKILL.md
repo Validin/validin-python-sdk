@@ -1,6 +1,6 @@
 ---
 name: validin-enrich
-description: Reputation score, verdict and threat-intel annotations for domains and IPs with `validin reputation` (alias `validin enrich`), the OSINT lists and feeds an indicator appeared on (`validin osint`), and bulk OSINT annotations for long IOC lists (`validin context`). Use first on any unknown domain or IP, to triage a list of IOCs, or to score indicators found during a pivot. Triggers include "is this domain malicious", "check reputation", "enrich these IOCs", "triage these indicators", "which block lists", "OSINT history", "validin reputation".
+description: Triage domain and IP reputation with Validin verdicts, reasons, OSINT history, and bulk context. Use for IOC enrichment or the sources behind a risk assessment; hash-to-host pivots belong to the web or open-directory skills.
 ---
 
 # Reputation and enrichment
@@ -45,8 +45,8 @@ cat iocs.txt | validin context - -o jsonl                  # 1,000 indicators pe
 validin context - --json < iocs.txt | jq -r '.results[] | select(.reasons | length > 0) | .key'
 ```
 
-`context` returns the same `annotations` and `reasons` as `reputation`, in far fewer requests, but no `score` or `verdict` (rows have `type: OSINT_CONTEXT`). Use it to sift hundreds of indicators, then run `reputation` on the ones with reasons. It needs the bulk role; on an auth error, fall back to `reputation`.
+`context` returns the same `annotations` and `reasons` as `reputation`, in far fewer requests, but no `score` or `verdict` (rows have `type: OSINT_CONTEXT`). Use it to sift hundreds of indicators, then run `reputation` on the ones with reasons. It needs the bulk role; if the key is valid but bulk-role access is denied, use a scoped `reputation` pass only when its higher request cost fits the task. Missing or rejected credentials require fixing authentication, not a fallback loop.
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin reputation --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin reputation --help`.

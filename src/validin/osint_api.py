@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date, datetime
 from ipaddress import ip_address
 from typing import Any, Dict, List, Mapping, Optional, Union
 
+from ._dates import DateLike, date_window
+from ._inputs import is_many
 from .annotation_record import AnnotationRecord
 from .enriched_indicator import EnrichedIndicator
 from .indicator import Indicator, IndicatorType
 from .osint_record import OsintRecord
+from ._pacing import _BulkPacer
+from .errors import UnsupportedIndicatorError
 from .result_set import ResultSet
-
-DateLike = Union[str, int, float, datetime, date]
 
 # Indicators sent per bulk context request. The portal documents no cap; this
 # keeps request bodies and response times modest.
@@ -42,18 +43,10 @@ class OsintMixin:
         ``wildcard`` (domains) includes subdomains. Public suffixes such as
         ``co.uk`` are refused by the API. Returns :class:`OsintRecord` objects.
         """
-        from .client import _normalize_timestamp  # client imports this module
-
         params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = int(limit)
-        if lookback is not None:
-            params["lookback"] = int(lookback)
-        else:
-            for name, value in (("first_seen", first_seen), ("last_seen", last_seen)):
-                normalized = _normalize_timestamp(value)
-                if normalized is not None:
-                    params[name] = normalized
+        params.update(date_window(first_seen, last_seen, lookback))
         if wildcard is not None:
             params["wildcard"] = wildcard
 
@@ -63,7 +56,7 @@ class OsintMixin:
             elif indicator_obj.type in (IndicatorType.IP, IndicatorType.CIDR):
                 path = f"api/axon/ip/osint/history/{indicator_obj.value}"
             else:
-                raise ValueError("osint_history supports domain, ip, or cidr indicators")
+                raise UnsupportedIndicatorError("osint_history supports domain, ip, or cidr indicators")
             payload = self._get(path, params=params or None)
             items = (payload.get("records") or {}).get("osint") or []
             records = [OsintRecord.from_api(item, query_indicator_type=indicator_obj.type)
@@ -77,7 +70,7 @@ class OsintMixin:
                 "raw": dict(payload),
             })
 
-        if isinstance(indicator, Sequence) and not isinstance(indicator, (str, bytes, Indicator)):
+        if is_many(indicator, (str, bytes, Indicator)):
             return self._run_bulk_query(indicator, run)
         return run(self._coerce_indicator(indicator))
 
@@ -121,14 +114,14 @@ class OsintMixin:
 
         annotations: Dict[tuple, list] = {}
         batches = 0
-        last_started: Optional[float] = None
+        pacer = _BulkPacer()
         for start in range(0, len(ordered), OSINT_CONTEXT_BATCH_SIZE):
             batch = ordered[start:start + OSINT_CONTEXT_BATCH_SIZE]
             body: Dict[str, List[str]] = {group: [] for group in _CONTEXT_GROUPS.values()}
             for group, indicator_obj in batch:
                 body[group].append(indicator_obj.value)
-            payload, last_started = self._run_bulk_attempts(
-                lambda: self._post("api/axon/bulk/osint/context", data=body), last_started)
+            payload = self._run_bulk_attempts(
+                lambda: self._post("api/axon/bulk/osint/context", data=body), pacer)
             batches += 1
             for group, by_key in ((payload.get("records") or {}).items()):
                 if not isinstance(by_key, Mapping):

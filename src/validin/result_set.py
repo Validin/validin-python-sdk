@@ -135,6 +135,10 @@ class ResultSet(Sequence[LeafRecord]):
         if child_metadata:
             metadata["children"] = child_metadata
             metadata["bulk"] = True
+        # The children are flattened away, so carry their status up: truncated
+        # and errors would otherwise forget a capped child or a nested failure.
+        metadata["limited"] = self.truncated
+        metadata["errors"] = self.errors
         metadata["aggregated"] = True
 
         return ResultSet(records=flattened, metadata=metadata)

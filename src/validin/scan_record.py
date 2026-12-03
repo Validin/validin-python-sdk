@@ -6,13 +6,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Mapping, Optional
 
+from ._dates import parse_timestamp as _parse_timestamp
+from ._inputs import optional_int as _coerce_int, optional_str as _coerce_str
 from .host_response_record import (
     HostResponse,
     HostResponseRecord,
-    _coerce_int,
     _coerce_ip_indicator,
-    _coerce_str,
-    _parse_timestamp,
 )
 
 

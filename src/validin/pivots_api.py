@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from datetime import date, datetime
 from typing import Any, Dict, List, Mapping, Optional, Union
 
+from ._dates import DateLike, date_window
+from ._inputs import is_many
 from .indicator import Indicator, IndicatorType
 from .pivot_record import PivotRecord
 from .result_set import ResultSet
-
-DateLike = Union[str, int, float, datetime, date]
 
 # Categories the portal documents for each per-category route. The API also
 # returns categories that aren't listed here (SSDEEP, CERT_OU, ...), so these
@@ -102,7 +101,7 @@ class PivotsMixin:
             payload = self._get(path, params=params or None)
             return self._build_pivot_result_set(payload, indicator_obj)
 
-        if isinstance(indicator, Sequence) and not isinstance(indicator, (str, bytes, Indicator)):
+        if is_many(indicator, (str, bytes, Indicator)):
             return self._run_bulk_query(indicator, run, coerce=self._coerce_pivot_indicator)
         return run(self._coerce_pivot_indicator(indicator))
 
@@ -145,18 +144,10 @@ class PivotsMixin:
         annotate: Optional[bool],
         wildcard: Optional[bool],
     ) -> Dict[str, Any]:
-        from .client import _normalize_timestamp  # client imports this module
-
         params: Dict[str, Any] = {}
         if limit is not None:
             params["limit"] = int(limit)
-        if lookback is not None:
-            params["lookback"] = int(lookback)
-        else:
-            for name, value in (("first_seen", first_seen), ("last_seen", last_seen)):
-                normalized = _normalize_timestamp(value)
-                if normalized is not None:
-                    params[name] = normalized
+        params.update(date_window(first_seen, last_seen, lookback))
         if annotate is not None:
             params["annotate"] = "intel" if annotate else annotate
         if wildcard is not None:

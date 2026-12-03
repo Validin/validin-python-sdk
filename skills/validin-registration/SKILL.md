@@ -1,6 +1,6 @@
 ---
 name: validin-registration
-description: Domain and IP registration data (WHOIS/RDAP) from Validin. Covers registration history snapshots, live registry lookups, and reverse searches for every domain whose registration fields contain an email, name or organization. Uses `validin registration`. Triggers include "WHOIS", "RDAP", "who registered", "registrar", "registration date", "when was this registered", "domains registered by this email", "reverse WHOIS", "IP owner", "netblock owner".
+description: Query Validin WHOIS/RDAP history, current registry data, and reverse registration fields. Use for registration changes, domain registrants, IP allocation owners, or domains sharing an email or organization.
 ---
 
 # Registration (WHOIS / RDAP)
@@ -39,9 +39,9 @@ Use `--live` for current state, or for IP and netblock ownership. History has no
 ## Interpreting registration data
 
 - **Freshness:** a domain registered days before it appears in phishing or C2 is a strong signal. Compare `registered` with first DNS and first crawl dates.
-- **Bulk-registration clusters:** the same registrar plus the same nameservers plus registration dates within hours, across lookalike domains, points to one campaign. Fan out with `validin registration - --json` over the candidate list and group by `registrar` and `nameservers`.
+- **Bulk-registration clusters:** the same registrar plus the same nameservers plus registration dates within hours, across lookalike domains, suggests candidates for comparison, but may simply reflect a registrar or hosting provider. Corroborate with distinctive content or another independent observation before inferring a campaign. Fan out with `validin registration - --json` over the candidate list and group by `registrar` and `nameservers`.
 - **Redaction:** most gTLD registrant data is redacted. Do not conclude anything from "REDACTED", and don't pivot on it.
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin registration --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin registration --help`.

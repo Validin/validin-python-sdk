@@ -23,7 +23,7 @@ key is an ip: true
 
 # wildcard is refused for an IP, and free text is refused, before any request
 wildcard with an IP: raised ValueError: wildcard only applies to domain lookups
-free text: raised ValueError: open_directories supports domain, ip, or cidr indicators
+free text: raised UnsupportedIndicatorError: open_directories supports domain, ip, or cidr indicators
 
 # a list of indicators is a bulk lookup; results aggregate across indicators
 bulk: true

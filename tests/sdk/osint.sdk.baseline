@@ -66,7 +66,7 @@ ip rows:
       "Example Cloud Ranges"
     ]
   ]
-hash: raised ValueError: osint_history supports domain, ip, or cidr indicators
+hash: raised UnsupportedIndicatorError: osint_history supports domain, ip, or cidr indicators
 
 # the API refuses a public suffix with 403; it is a bad_request, not an auth failure
 error:

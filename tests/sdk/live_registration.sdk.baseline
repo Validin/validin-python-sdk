@@ -123,7 +123,7 @@ records: 2
 
 # validation happens before any request: bad mode, free text
 mode=dns: raised ValueError: mode must be 'rdap' or 'whois'
-free text: raised ValueError: live_registration supports domain, ip, or cidr indicators
+free text: raised UnsupportedIndicatorError: live_registration supports domain, ip, or cidr indicators
 
 # the portal's 403 'unavailable' answer raises an ApiError
 uncached.com: raised ApiError:

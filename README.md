@@ -253,7 +253,8 @@ Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, 
 
 ### `client.host_responses(indicator)`
 
-HTTP crawl/response history for a domain, IP, hash, or string.
+HTTP crawl/response history for a domain, IP, CIDR, or hash. For free-text searches
+of titles, banners, or other response fields, use `client.pivots()` instead.
 
 
 | Indicator Type | API Route                                |
@@ -261,7 +262,7 @@ HTTP crawl/response history for a domain, IP, hash, or string.
 | Domain         | `/api/axon/domain/crawl/history/:domain` |
 | IP             | `/api/axon/ip/crawl/history/:ip`         |
 | Hash           | `/api/axon/hash/crawl/history/:hash`     |
-| String         | `/api/axon/string/crawl/history`         |
+| CIDR           | `/api/axon/ip/crawl/history/:ip/:cidr`    |
 
 
 Supports bulk queries. Options: `limit`, `lookback`, `annotate`.
@@ -670,7 +671,49 @@ The SDK currently covers **89 of 100** API endpoints.
 | ✅ | GET | `/api/profile/usage` | Profile Usage | `usage()` |
 | ❌ | GET | `/api/profile/usage/daily` | Profile Usage Daily | |
 
+## Migration notes for the CLI and SDK expansion (unreleased)
+
+This update changes several SDK return shapes. Update consumers of `to_dict()`
+and saved JSON fixtures before upgrading:
+
+- `YaraMatchRecord.to_dict()` uses lower snake case: for example, `Host` becomes
+  `host`, `Bytes Received` becomes `bytes_received`, and `HTML` becomes `html`.
+- `Content.to_dict()` returns fields for its content kind: decoded `html` for
+  HTML, `pem` and certificate fields for certificates, or `data_b64` for favicons.
+  Code needing the original base64 HTML should read `content.result` directly.
+- `Registration.found` and its serialized field are removed. Handle lookup
+  failures through API errors and inspect the returned records and registration
+  fields rather than relying on that flag.
+- `ScanRecord.type` is now `SCAN_RESULT`, replacing `scan`.
+- `CertificateObservation.to_dict()` omits `type` and `time`; those attributes
+  remain accessible on the object. `HostResponse.to_dict()` omits `type`;
+  its `time` field remains. Use the enclosing record's type for record dispatch.
+- `host_responses()` accepts domains, IPs, CIDRs, and explicit hash indicators;
+  free-text strings now raise `ValueError`. Use `pivots()` for text searches.
+- Bulk lookups report per-indicator API failures, including 404s, in
+  `ResultSet.errors` instead of silently skipping missing indicators.
+  Authentication and rate-limit failures still stop the batch.
+- Domain inference now requires a valid multi-label name; single words are
+  strings. Internationalized domains normalize to punycode, and network ranges
+  use the new `IndicatorType.CIDR` type.
+
+The package version remains `0.1.0` on this development branch; these notes
+describe unreleased changes, not a newly published version.
+
 ## Development
+
+Install the checkout using a current pip and the build backend declared in
+`pyproject.toml` (setuptools 64 or newer):
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
+
+`pyproject.toml` defines the modern build. `setup.py` and `setup.cfg` retain
+editable-install support for older pip/setuptools versions using `setup.py develop`.
+Keep the compatibility metadata and dependencies in `setup.cfg` in sync with
+`pyproject.toml`; both read the version from `validin.__version__`.
 
 The tests are baseline fixtures that run the SDK and the `validin` command against a local
 fake Validin API, then compare their output with saved baselines:

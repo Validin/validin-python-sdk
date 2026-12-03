@@ -1,11 +1,11 @@
 ---
 name: validin-threats
-description: Named threats in Validin (threat actors, groups and malware families), with the indicators publicly reported for each and the reports behind them. Uses `validin threat list/show/indicators/reports`. Use to look up an actor or malware family, pull its known domains and IPs for blocking or hunting, find the sources behind an attribution, or follow a threat name that appears in reputation reasons. Triggers include "threat actor", "APT", "malware family", "what infrastructure does X use", "IOCs for", "indicators for this group", "who reported", "threat intel on".
+description: Look up named actors and malware families in the Validin threat catalogue, retrieve reported indicators, and inspect supporting reports. Use for known-threat intelligence and source attribution; catalogue membership does not establish current activity.
 ---
 
 # Threat groups
 
-These commands need the bulk or projects role. On an auth error (exit 3), tell the user their account may lack it.
+These commands need the bulk or projects role. Distinguish a missing/rejected key (exit 3) from `forbidden` access to this feature. Fix authentication only for the former; report the required role for the latter.
 
 ## Find the threat key
 
@@ -33,10 +33,10 @@ validin threat reports sdbot -o table                   # source, date and URL o
 
 ## Using the indicators
 
-- Reported indicators span years. Check `date_added`, and confirm current activity with `dns`, `crawl` or `pivots` before calling anything live.
+- Reported indicators span years. Check `date_added`, and inspect recent observations with `dns`, `crawl` or `pivots`. Historical results cannot confirm that a service is live now.
 - Triage in bulk before expanding: `validin threat indicators <key> -o list | validin context - -o jsonl`, then follow the domains and IPs that still resolve or serve content (see `validin-investigate`).
 - An indicator's presence on a list is the reporter's claim, not Validin's verdict. Say who reported it.
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin threat --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin threat --help`.

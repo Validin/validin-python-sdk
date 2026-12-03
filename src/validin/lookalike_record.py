@@ -3,48 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
+from functools import partial
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from ._dates import parse_timestamp
+from ._inputs import optional_int as _coerce_int
+from ._record import core_fields
 from .indicator import Indicator, IndicatorType
 
 
-def _coerce_int(value: Any) -> Optional[int]:
-    if value in (None, ""):
-        return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _parse_timestamp(value: Any) -> Optional[datetime]:
-    if value in (None, ""):
-        return None
-
-    if isinstance(value, datetime):
-        return value
-
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, tz=timezone.utc)
-
-    if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return None
-        if stripped.endswith(" UTC"):
-            stripped = stripped[:-4] + "+00:00"
-        if stripped.endswith("Z"):
-            stripped = stripped[:-1] + "+00:00"
-        try:
-            return datetime.fromisoformat(stripped)
-        except ValueError:
-            try:
-                return datetime.fromtimestamp(float(stripped), tz=timezone.utc)
-            except ValueError:
-                return None
-
-    return None
+_parse_timestamp = partial(parse_timestamp, utc_suffix=True)
 
 
 def _recent_dns(value: Any) -> Dict[str, List[str]]:
@@ -111,11 +80,7 @@ class LookalikeRecord:
 
     def to_dict(self) -> dict:
         return {
-            "key": self.key.value,
-            "key_type": self.key.type.value,
-            "type": "LOOKALIKE",
-            "first_seen": self.first_seen.isoformat() if self.first_seen else None,
-            "last_seen": None,
+            **core_fields(self.key, None, "LOOKALIKE", self.first_seen),
             "keyword": self.keyword,
             "match": self.match,
             "similarity": self.similarity,

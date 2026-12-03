@@ -26,6 +26,7 @@ _EXPORTS = {
     "DNSRecord": "dns_record",
     "ApiError": "errors",
     "AuthError": "errors",
+    "UnsupportedIndicatorError": "errors",
     "ValidinError": "errors",
     "HostResponse": "host_response_record",
     "HostResponseRecord": "host_response_record",

@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Union
 
+from ._dates import DateLike, date_window
+from ._inputs import is_many
 from .indicator import Indicator, IndicatorType
 from .open_directory import (
     OpenDirCapture,
@@ -20,9 +21,9 @@ from .open_directory import (
     OpenDirFile,
     OpenDirFileContent,
 )
+from ._pacing import _BulkPacer
+from .errors import UnsupportedIndicatorError
 from .result_set import ResultSet
-
-DateLike = Union[str, int, float, datetime, date]
 
 OPEN_DIR_QUERY_MAX_LIMIT = 20_000
 OPEN_DIR_URL_MAX_LIMIT = 5_000
@@ -32,17 +33,6 @@ OPEN_DIR_ENTRY_SORTS = ("name", "size", "last_modified")
 _DOC_ID = re.compile(r"\A[0-9a-f]{14}(?:[0-9a-f]{4})?\Z")  # crawl (14) or dir/file (18)
 _FILE_ID = re.compile(r"\A[0-9a-f]{18}\Z")
 _HASH = re.compile(r"\A(?:[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64})\Z")
-
-
-def _date_param(value: Optional[DateLike]) -> Optional[str]:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        return value.date().isoformat()
-    if isinstance(value, date):
-        return value.isoformat()
-    text = str(value).strip()
-    return text or None
 
 
 def _doc_id(value: Any, pattern: re.Pattern, what: str) -> str:
@@ -91,7 +81,7 @@ class OpenDirectoriesMixin:
                     raise ValueError("wildcard only applies to domain lookups")
                 path = f"api/axon/ip/opendirs/{indicator_obj.value}"
             else:
-                raise ValueError("open_directories supports domain, ip, or cidr indicators")
+                raise UnsupportedIndicatorError("open_directories supports domain, ip, or cidr indicators")
             params = self._open_dir_window(limit, first_seen, last_seen, lookback, OPEN_DIR_QUERY_MAX_LIMIT)
             if wildcard is not None:
                 params["wildcard"] = bool(wildcard)
@@ -100,7 +90,7 @@ class OpenDirectoriesMixin:
             payload = self._get(path, params=params or None)
             return self._open_dir_result_set(payload, "opendirs", OpenDirCrawl, indicator_obj.value)
 
-        if isinstance(indicator, Sequence) and not isinstance(indicator, (str, Indicator)):
+        if is_many(indicator, (str, Indicator)):
             return self._run_bulk_query(indicator, run)
         return run(indicator)
 
@@ -133,8 +123,9 @@ class OpenDirectoriesMixin:
     ) -> ResultSet:
         """Run an ``open_dir.*`` query, e.g. ``open_dir.file.ext = "exe"``.
 
-        The server waits up to 60 seconds; check ``metadata["timed_out"]`` and
-        ``limited`` for partial results. ``include_files`` adds up to 50
+        The server waits up to 60 seconds. A timed-out search sets
+        ``metadata["timed_out"]`` and adds a ``timed_out`` entry to ``errors``;
+        ``truncated`` reports the result limit. ``include_files`` adds up to 50
         matching files per crawl and needs an ``open_dir.file.*`` clause.
         """
         query = str(query or "").strip()
@@ -174,7 +165,7 @@ class OpenDirectoriesMixin:
             payload = self._get(f"api/axon/opendirs/file/hash/{hash_value}", params=params or None)
             return self._open_dir_result_set(payload, "files", OpenDirFile, hash_value)
 
-        if isinstance(file_hash, Sequence) and not isinstance(file_hash, (str, Indicator)):
+        if is_many(file_hash, (str, Indicator)):
             return self._run_bulk_query(file_hash, run, coerce=coerce)
         return run(coerce(file_hash))
 
@@ -234,12 +225,12 @@ class OpenDirectoriesMixin:
             page_size or OPEN_DIR_ENTRIES_MAX_PAGE_SIZE, 1, OPEN_DIR_ENTRIES_MAX_PAGE_SIZE, "page_size"
         )
         payloads: List[Mapping[str, Any]] = []
-        last_started: Optional[float] = None
+        pacer = _BulkPacer()
         current = 0
         while True:
             page_params = {**params, "page": current}
-            payload, last_started = self._run_bulk_attempts(
-                lambda: self._get(path, params=page_params), last_started
+            payload = self._run_bulk_attempts(
+                lambda: self._get(path, params=page_params), pacer
             )
             payloads.append(payload)
             total = int(payload.get("total") or 0)
@@ -286,18 +277,24 @@ class OpenDirectoriesMixin:
         if limit is not None:
             params["limit"] = self._bounded_int(limit, 1, max_limit, "limit")
         if lookback is not None:
-            params["lookback"] = self._bounded_int(lookback, 1, 10**6, "lookback")
-        else:
-            for name, value in (("first_seen", first_seen), ("last_seen", last_seen)):
-                normalized = _date_param(value)
-                if normalized is not None:
-                    params[name] = normalized
+            lookback = self._bounded_int(lookback, 1, 10**6, "lookback")
+        params.update(date_window(first_seen, last_seen, lookback, date_only=True))
         return params
 
     @staticmethod
     def _open_dir_result_set(payload: Mapping[str, Any], records_key: str, model: Any, query_key: str) -> ResultSet:
         items = (payload.get("records") or {}).get(records_key) or []
         records = [model.from_api(item) for item in items if isinstance(item, Mapping)]
+        timed_out = bool(payload.get("timed_out", False))
+        # A timed-out search is partial: report it as an error so an empty
+        # result can't pass for a complete negative.
+        errors = [{
+            "indicator": None,
+            "code": "timed_out",
+            "status": None,
+            "message": "The search hit the server's time limit; results are incomplete. "
+                       "Narrow the query or the date window.",
+        }] if timed_out else []
         return ResultSet(
             records=records,
             metadata={
@@ -306,7 +303,8 @@ class OpenDirectoriesMixin:
                 "status": payload.get("status"),
                 "records_returned": len(records),
                 "limited": bool(payload.get("limited", False)),
-                "timed_out": bool(payload.get("timed_out", False)),
+                "timed_out": timed_out,
+                "errors": errors,
                 "raw": dict(payload),
             },
         )

@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Mapping, Optional, Tuple
 
-from .dns_record import _parse_timestamp
+from ._dates import parse_timestamp as _parse_timestamp
+from ._record import core_fields
 from .enriched_indicator import EnrichedIndicator, intel_fields
 from .indicator import Indicator, IndicatorType
 
@@ -108,11 +109,7 @@ class PivotRecord:
 
     def to_dict(self) -> dict:
         return {
-            "key": self.key.value if self.key else None,
-            "key_type": self.key.type.value if self.key else None,
-            "type": self.type,
-            "first_seen": self.first_seen.isoformat() if self.first_seen else None,
-            "last_seen": self.last_seen.isoformat() if self.last_seen else None,
+            **core_fields(self.key, None, self.type, self.first_seen, self.last_seen),
             "category": self.category,
             "relation": self.relation,
             "value": self.value.value if self.value else None,

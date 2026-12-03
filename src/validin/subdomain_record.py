@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
+from ._record import core_fields
 from .enriched_indicator import EnrichedIndicator
 from .indicator import Indicator, IndicatorType
 
@@ -38,13 +39,9 @@ class SubdomainRecord:
 
     def to_dict(self) -> dict:
         data = {
-            "key": self.key.value,
-            "key_type": self.key.type.value,
-            "type": self.type,
+            **core_fields(self.key, None, self.type),
             "value": self.value.value,
             "value_type": self.value.type.value,
-            "first_seen": None,
-            "last_seen": None,
         }
         intel: Optional[dict] = self.value.intel_dict() if isinstance(self.value, EnrichedIndicator) else None
         if intel:

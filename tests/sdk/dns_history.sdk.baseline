@@ -65,10 +65,10 @@ ptr_history: 0
 host_responses: 0
 
 # endpoints without a CIDR route refuse one before any request
-enrich: raised ValueError: enrich only supports domain or ip indicators
-reputation: raised ValueError: reputation only supports domain or ip indicators
-certificates: raised ValueError: certificates only supports domain indicators
-registration_history: raised ValueError: registration_history only supports domain or string indicators
+enrich: raised UnsupportedIndicatorError: enrich only supports domain or ip indicators
+reputation: raised UnsupportedIndicatorError: reputation only supports domain or ip indicators
+certificates: raised UnsupportedIndicatorError: certificates only supports domain indicators
+registration_history: raised UnsupportedIndicatorError: registration_history only supports domain or string indicators
 [exit 0]
 
 == REQUESTS ==

@@ -7,13 +7,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
+from ._inputs import optional_str as _coerce_str
+from ._record import core_fields
 from .indicator import Indicator, IndicatorType
-
-
-def _coerce_str(value: Any) -> Optional[str]:
-    if value in (None, ""):
-        return None
-    return str(value)
 
 
 def _coerce_bool(value: Any) -> Optional[bool]:
@@ -171,11 +167,7 @@ class Content:
         """Kind-specific fields: decoded ``html`` (the base64 ``result`` stays on
         the object), certificate ``pem`` and fields, or favicon ``data_b64``."""
         row = {
-            "key": self.hash,
-            "key_type": "hash" if self.hash else None,
-            "type": "CONTENT",
-            "first_seen": None,
-            "last_seen": None,
+            **core_fields(self.hash, "hash" if self.hash else None, "CONTENT"),
             "kind": self.kind,
             "hash": self.hash,
         }

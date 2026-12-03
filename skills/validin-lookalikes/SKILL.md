@@ -1,6 +1,6 @@
 ---
 name: validin-lookalikes
-description: Newly registered domains that imitate a brand or domain (typosquats, combosquats, brand-in-subdomain), including regex hunts over new registrations. Uses `validin lookalikes`. Use for brand protection, phishing and smishing discovery, and monitoring. Triggers include "lookalike domains", "typosquats", "domains impersonating", "brand abuse", "new phishing domains for", "newly registered domains like", "brand monitoring".
+description: Find recently observed brand lookalikes, typosquats, combosquats, and regex domain matches with Validin. Use for impersonation discovery and triage; resemblance alone does not establish phishing or authorize monitoring writes.
 ---
 
 # Lookalike domains
@@ -29,15 +29,15 @@ Each result: `key` (the lookalike), `keyword`, `match`, `similarity`, `first_see
 ```bash
 validin lookalikes acme.com --lookback 7 -o list > new.txt
 validin reputation - --json < new.txt                 # verdicts and annotations
-validin dns - --types A --json < new.txt              # live? where hosted?
+validin dns - --types A --json < new.txt              # observed resolutions and hosting history
 validin crawl - --lookback 7 --json < new.txt         # what do they serve (titles, body hashes)?
 validin registration - --json < new.txt               # registrar / NS / date clusters
 ```
 
-Prioritize lookalikes that resolve, serve a login-like title or a body hash shared with a known kit, and cluster with other lookalikes on registrar, nameservers or IP. Parked domains with no DNS stay on watch and need no action.
+Prioritize lookalikes that resolve, serve a login-like title or a body hash shared with a known kit, and cluster with other lookalikes on registrar, nameservers or IP. Parking and missing DNS do not prove safety or intent; report them as unresolved when relevant.
 
-For monitoring, run daily with `--lookback 1` and add confirmed hits to a project (see `validin-projects`) so they alert.
+If monitoring is requested, use overlapping lookback windows and deduplicate against prior observations to reduce gaps from missed runs. Add reviewed candidates to a project only within authorized scope (see [projects](../validin-projects/SKILL.md)).
 
 ## Conventions
 
-Output envelope, exit codes, stdin piping and cost rules are in the `validin-cli` skill. The exact flags are in `validin lookalikes --help`.
+Output envelope, exit codes, stdin piping and cost rules are in [CLI conventions](../validin-cli/SKILL.md). The exact flags are in `validin lookalikes --help`.

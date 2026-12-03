@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, List, Mapping, Optional
 
+from ._record import core_fields
 from .annotation_record import AnnotationRecord
 from .indicator import Indicator, IndicatorType
 
@@ -104,11 +105,7 @@ class EnrichedIndicator(Indicator):
     def to_dict(self) -> dict:
         """A reputation record in the shared record shape (key, key_type, type, ...)."""
         return {
-            "key": self.value,
-            "key_type": self.type.value,
-            "type": self.record_type,
-            "first_seen": None,
-            "last_seen": None,
+            **core_fields(self, None, self.record_type),
             **self.intel_dict(),
         }
 
