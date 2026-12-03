@@ -13,7 +13,7 @@ GROUP_FIELDS = ("key", "key_type", "type", "first_seen", "last_seen", "threat_ke
                 "description_references", "mitre_ttps", "activity_period", "activity", "last_updated")
 
 THREAT_KEYS = Positional("threat_key", "Threat key(s), e.g. sdbot (see `validin threat list`); "
-                                       "'-' reads them from stdin.", nargs="+")
+                                       "omit to read stdin, one per line.", nargs="*")
 
 
 def _list(client, ctx):

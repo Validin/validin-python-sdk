@@ -1,5 +1,5 @@
 # crawl history for a domain; --lookback is passed through; the row carries the response
-$ validin crawl example.com --lookback 7
+$ validin crawl example.com --lookback 7 --json
 [stdout]
 {"command":"crawl","query":{"indicators":["example.com"],"limit":100,"lookback":7},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"crawlr","first_seen":"2024-11-13T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","response":{"host":null,"ip":{"value":"203.0.113.7","type":"ip"},"scheme":null,"port":443,"time":null,"banner":null,"banner_b64":null,"title":"Home","meta":[],"length":null,"ext_links":null,"body_hash":"0123456789abcdef0123456789abcdef01234567","favicon_hash":null,"class_0_hash":null,"class_1_hash":null,"banner_0_hash":null,"header_hash":null,"date_info":null,"start_line":null,"response_line":null,"banner_full":[]}}],"errors":[]}
 [exit 0]
@@ -32,8 +32,8 @@ $ validin crawl 0123456789abcdef0123456789abcdef01234567 -o list
 [requests]
 GET /api/axon/hash/crawl/history/0123456789abcdef0123456789abcdef01234567?limit=100 -> 200
 
-# --as hash forces a hash pivot for a value that doesn't look like one
-$ validin crawl e4c0c878065037deb4ae --as hash -o list
+# a 20-character header hash uses the hash endpoint
+$ validin crawl e4c0c878065037deb4ae -o list
 [stdout]
 203.0.113.7
 [exit 0]
@@ -41,7 +41,7 @@ $ validin crawl e4c0c878065037deb4ae --as hash -o list
 GET /api/axon/hash/crawl/history/e4c0c878065037deb4ae?limit=100 -> 200
 
 # free-text strings are not accepted; no request is made
-$ validin crawl "free text"
+$ validin crawl "free text" --json
 [stderr]
 {"error":{"code":"unsupported_indicator","status":null,"message":"free text: string indicators are not supported here (accepted: domain, ip, cidr, hash)"}}
 [exit 2]

@@ -1,8 +1,8 @@
 # a SHA1 is recognised as an HTML content hash; the row has the decoded html and no base64 copy
-validin content 0123456789abcdef0123456789abcdef01234567
+validin content 0123456789abcdef0123456789abcdef01234567 --json
 # list prints the raw HTML
 validin content 0123456789abcdef0123456789abcdef01234567 -o list
 # one hash found, one missing: partial failure (exit 5) with a not_found error
-validin content 0123456789abcdef0123456789abcdef01234567 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+validin content 0123456789abcdef0123456789abcdef01234567 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --json
 # non-hashes are a usage error; no request is made
-validin content example.com
+validin content example.com --json

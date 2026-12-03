@@ -38,7 +38,7 @@ KEY          CATEGORY     RELATION     VALUE                                    
 203.0.113.7  HEADER_HASH  observed_on  f503f686e6dea6014952                      hash        2026-12-01  2026-12-02
 203.0.113.7  BODY_SHA1    observed_on  0bba4fbafe843875ad097f9310788ee6a6fc577b  hash        2026-12-01  2026-12-02
 [stderr]
-3 results (truncated by the API limit; raise --limit or narrow the query)
+* 3 results (truncated by the API limit; raise --limit or narrow the query)
 [exit 0]
 [requests]
 GET /api/axon/ip/pivots/203.0.113.7?limit=100&lookback=7 -> 200
@@ -117,21 +117,21 @@ GET /api/axon/domain/pivots/missing.example/NOT_A_CATEGORY?limit=100 -> 500
 GET /api/axon/domain/pivots/missing.example/NOT_A_CATEGORY?limit=100 -> 500
 
 # usage errors make no request: a CIDR with a category, a malformed category, lookback with dates
-$ validin pivots 203.0.113.0/30 --category SERVER
+$ validin pivots 203.0.113.0/30 --category SERVER --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--category isn't available for CIDR lookups.","hint":"Query the IPs one by one, or drop --category."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin pivots example.com --category "two words"
+$ validin pivots example.com --category "two words" --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"Invalid pivot category 'two words': use letters, digits and underscores, e.g. TITLE or BODY_SHA1"}}
 [exit 2]
 [requests]
 (none)
 
-$ validin pivots example.com --lookback 7 --first-seen 2026-11-01
+$ validin pivots example.com --lookback 7 --first-seen 2026-11-01 --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--lookback can't be combined with --first-seen.","hint":"Use --lookback for the last N days, or --first-seen/--last-seen for a date range."}}
 [exit 2]

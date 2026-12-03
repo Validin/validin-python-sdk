@@ -38,9 +38,9 @@ error: co.uk: Cannot enumerate etld co.uk [bad_request]
 GET /api/axon/domain/osint/history/co.uk?limit=100 -> 403
 
 # hashes aren't accepted
-$ validin osint 0bba4fbafe843875ad097f9310788ee6a6fc577b
+$ validin osint 0bba4fbafe843875ad097f9310788ee6a6fc577b --json
 [stderr]
-{"error":{"code":"unsupported_indicator","status":null,"message":"0bba4fbafe843875ad097f9310788ee6a6fc577b: string indicators are not supported here (accepted: domain, ip, cidr)"}}
+{"error":{"code":"unsupported_indicator","status":null,"message":"0bba4fbafe843875ad097f9310788ee6a6fc577b: hash indicators are not supported here (accepted: domain, ip, cidr)"}}
 [exit 2]
 [requests]
 (none)

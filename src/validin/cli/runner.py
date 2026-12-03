@@ -9,10 +9,9 @@ every command behaves the same way for people and for agents.
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, List, Optional, Sequence, TextIO
+from typing import Any, Callable, Iterable, Iterator, List, Optional, Sequence, TextIO
 
 # `requests` is imported lazily (in execute): building the parser for --help
 # and shell completion shouldn't pay ~100ms for it.
@@ -20,7 +19,8 @@ from validin.errors import ApiError, AuthError
 from validin.indicator import Indicator, IndicatorType, infer_indicator_type
 from validin.result_set import ResultSet
 from validin.cli import render
-from validin.cli.config import ENV_API_KEY, resolve_settings
+from validin._config import ENV_API_KEY
+from validin.cli.config import OUTPUT_FORMATS, resolve_settings
 
 # Exit codes (documented in `validin commands`).
 EXIT_OK = 0          # success, including zero results
@@ -114,7 +114,7 @@ class Positional:
 
     name: str
     help: str
-    # argparse nargs ("+" for one or more); None means exactly one.
+    # argparse nargs. None means exactly one argument.
     nargs: Optional[str] = None
 
 
@@ -156,10 +156,10 @@ class Command:
             data["indicators"] = {
                 "types": [t.value for t in self.indicator_types],
                 "multiple": True,
-                "stdin": "pass '-' to read one indicator per line",
+                "stdin": "omit indicators or pass '-' alone to read stdin, one per line",
             }
         if self.positionals:
-            data["arguments"] = [{"name": p.name, "help": p.help, **({"multiple": True} if p.nargs else {})}
+            data["arguments"] = [{"name": p.name, "help": p.help, **({"multiple": True} if p.nargs in ("*", "+") else {})}
                                  for p in self.positionals]
         data["options"] = [o.describe() for o in self.options]
         data["output"] = {
@@ -196,11 +196,11 @@ class Context:
     # Where notes and warnings go (stderr unless a caller redirects it).
     err: Optional[TextIO] = None
 
-    def read_text(self, path: str) -> str:
+    def read_text(self, path: Optional[str]) -> str:
         """Contents of a file argument; '-' reads stdin."""
-        if path == "-":
+        if path in (None, "-"):
             if self.stdin is None or render.is_tty(self.stdin):
-                raise usage_error("'-' reads from stdin, but nothing is piped in.")
+                raise usage_error("Provide a file or pipe its contents to stdin.")
             return self.stdin.read()
         try:
             with open(path, encoding="utf-8") as f:
@@ -212,7 +212,7 @@ class Context:
         """Positional values where '-' reads one per line from stdin ('#' lines skipped)."""
         if self.stdin is None:
             return [v for v in values if v != "-"]
-        return read_indicators(values, self.stdin)
+        return _read_values(values, self.stdin)
 
     @property
     def targets(self) -> Any:
@@ -226,8 +226,8 @@ def common_parent() -> argparse.ArgumentParser:
     """Flags every command accepts, placed after the command name."""
     parent = argparse.ArgumentParser(add_help=False)
     group = parent.add_argument_group("output and connection")
-    group.add_argument("-o", "--output", choices=render.FORMATS, default=None,
-                       help="Output format (default: table on a terminal, json when piped).")
+    group.add_argument("-o", "--output", choices=OUTPUT_FORMATS, default=None,
+                       help="Output format (overrides the default saved by validin setup).")
     group.add_argument("--json", dest="output", action="store_const", const="json",
                        help="Shorthand for -o json.")
     group.add_argument("--api-key", default=None, metavar="KEY",
@@ -267,8 +267,8 @@ def add_command(subparsers, command: Command, parent: argparse.ArgumentParser) -
         p.add_argument(positional.name, help=positional.help, metavar=positional.name.upper(), **extra)
     if command.indicator_types:
         names = "|".join(t.value for t in command.indicator_types)
-        p.add_argument("indicators", nargs="+", metavar="INDICATOR",
-                       help=f"One or more indicators ({names}); '-' reads them from stdin.")
+        p.add_argument("indicators", nargs="*", metavar="INDICATOR",
+                       help=f"Indicators ({names}). Omit to read stdin, one per line; stdin is not read when indicators are given.")
         p.add_argument("--as", dest="as_type", default=None, metavar="TYPE",
                        choices=[t.value for t in command.indicator_types],
                        help="Treat every indicator as this type instead of inferring it.")
@@ -279,33 +279,37 @@ def add_command(subparsers, command: Command, parent: argparse.ArgumentParser) -
 
 # -- execution ----------------------------------------------------------------
 
+def _stdin_values(stdin: TextIO) -> Iterator[str]:
+    for line in stdin:
+        value = line.strip()
+        if value and not value.startswith("#"):
+            yield value
+
+
 def read_indicators(values: Sequence[str], stdin: TextIO) -> List[str]:
+    # Never peek at stdin when arguments are given: in `while read x; do validin dns "$x"; done`
+    # it holds the loop's input, and agents or cron may leave it open without ever closing it.
+    if any(value != "-" for value in values):
+        if "-" in values:
+            raise usage_error("Indicators supplied on the command line and stdin. Use one input source.")
+        return list(dict.fromkeys(values))
+    return _read_values(values, stdin)
+
+
+def _read_values(values: Sequence[str], stdin: TextIO) -> List[str]:
     out: List[str] = []
-    for value in values:
+    if not values and render.is_tty(stdin):
+        raise usage_error("Provide input as arguments or pipe it to stdin.")
+    for value in values or ("-",):
         if value == "-":
             if render.is_tty(stdin):
                 raise usage_error("'-' reads indicators from stdin, but stdin is a terminal.",
                                   hint="Pipe indicators in, e.g. `cat iocs.txt | validin dns -`.")
-            for line in stdin:
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    out.append(line)
+            out.extend(_stdin_values(stdin))
         else:
             out.append(value)
     # Keep order, drop exact duplicates.
     return list(dict.fromkeys(out))
-
-
-_HASH_RE = re.compile(r"[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
-
-
-def _infer(value: str, allowed: Sequence[IndicatorType]) -> IndicatorType:
-    """Like the SDK's inference, plus MD5/SHA-1/SHA-256 where a command takes hashes."""
-    # Hex hashes are also valid domain values, so check them first where a
-    # command takes hashes.
-    if IndicatorType.HASH in allowed and _HASH_RE.fullmatch(value):
-        return IndicatorType.HASH
-    return infer_indicator_type(value)
 
 
 def parse_indicators(raw: Sequence[str], allowed: Sequence[IndicatorType],
@@ -315,7 +319,10 @@ def parse_indicators(raw: Sequence[str], allowed: Sequence[IndicatorType],
         if normalize:
             value = normalize(value)
         try:
-            kind = IndicatorType(as_type) if as_type else _infer(value, allowed)
+            kind = IndicatorType(as_type) if as_type else infer_indicator_type(value)
+            if not as_type and kind not in allowed and kind == IndicatorType.HASH and IndicatorType.STRING in allowed:
+                # A hex-only value where hashes aren't taken is a text token (TXT record, verification code).
+                kind = IndicatorType.STRING
             indicator = Indicator(value, kind)
         except ValueError as exc:
             errors.append({"indicator": value, "code": "invalid_indicator", "status": None,
@@ -389,17 +396,20 @@ def execute(args: argparse.Namespace, *, stdin: TextIO = None, out: TextIO = Non
 
     stdin, out, err = stdin or sys.stdin, out or sys.stdout, err or sys.stderr
     command: Command = args.handler_command
-    fmt = args.output or render.default_format(out)
+    settings = resolve_settings(api_key=args.api_key, endpoint=args.endpoint)
+    fmt = args.output or settings["output_format"]
 
     try:
         check_date_window(args)
-        settings = resolve_settings(api_key=args.api_key, endpoint=args.endpoint)
         ctx = Context(args=args, settings=settings, stdin=stdin, fmt=fmt, err=err)
 
         if command.indicator_types:
             raw = read_indicators(args.indicators, stdin)
+            as_type = args.as_type
+            if command.name == "registration" and args.field and not as_type:
+                as_type = IndicatorType.STRING.value
             ctx.indicators, ctx.input_errors = parse_indicators(
-                raw, command.indicator_types, args.as_type, command.normalize)
+                raw, command.indicator_types, as_type, command.normalize)
             if not ctx.indicators:
                 if ctx.input_errors and len(ctx.input_errors) == 1:
                     only = ctx.input_errors[0]

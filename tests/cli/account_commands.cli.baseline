@@ -1,6 +1,6 @@
 # usage counts only quota usage: 4 of today's 54 requests used the quota (96 of 100 remain);
 # the other 50 were YARA/alert meters, reported separately
-$ validin usage
+$ validin usage --json
 [stdout]
 {"command":"usage","query":{},"count":1,"truncated":false,"results":[{"daily_used":4,"daily_quota":100,"daily_remaining":96,"monthly_used":42,"monthly_quota":1000,"monthly_remaining":958,"other_metered_daily":50,"other_metered_monthly":50,"next_daily_reset":"2025-01-01T00:00:00+00:00","next_monthly_reset":null}],"errors":[]}
 [exit 0]
@@ -8,7 +8,7 @@ $ validin usage
 GET /api/profile/usage/daily -> 200
 
 # usage --by-path reads the per-path endpoint: zero rows dropped, sorted by path, quota paths marked
-$ validin usage --by-path
+$ validin usage --by-path --json
 [stdout]
 {"command":"usage","query":{"by_path":true},"count":3,"truncated":false,"results":[{"path":"/api/a","daily":0,"monthly":3,"counts_toward_quota":true},{"path":"/api/b","daily":1,"monthly":2,"counts_toward_quota":true},{"path":"yara-live-r1","daily":5,"monthly":5,"counts_toward_quota":false}],"errors":[]}
 [exit 0]
@@ -16,7 +16,7 @@ $ validin usage --by-path
 GET /api/profile/usage -> 200
 
 # ping reports settings; the key is masked to its last four characters and its source is env
-$ validin ping
+$ validin ping --json
 [stdout]
 {"command":"ping","query":{},"count":1,"truncated":false,"results":[{"status":"ok","endpoint":"http://fake-validin","endpoint_source":"env","api_key":"...1234","api_key_source":"env","config_path":"<TMPDIR>/home/.validin/config.json"}],"errors":[]}
 [exit 0]
@@ -24,7 +24,7 @@ $ validin ping
 GET /api/ping -> 200
 
 # version needs no API key and makes no request
-$ env -u VALIDIN_API_KEY validin version
+$ env -u VALIDIN_API_KEY validin version --json
 [stdout]
 {"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.2.0"}],"errors":[]}
 [exit 0]
@@ -34,7 +34,60 @@ $ env -u VALIDIN_API_KEY validin version
 # setup refuses without a terminal (stdin here is not a TTY)
 $ validin setup
 [stderr]
-{"error":{"code":"not_interactive","status":null,"message":"`validin setup` is interactive and needs a terminal.","hint":"Set VALIDIN_API_KEY (and optionally VALIDIN_BASE_URL) instead."}}
+error: `validin setup` is interactive and needs a terminal. [not_interactive]
+hint: Set VALIDIN_API_KEY (and optionally VALIDIN_BASE_URL) instead.
 [exit 2]
+[requests]
+(none)
+
+# A fresh config uses table output in pipes
+$ validin version | cat
+[stdout]
+VERSION
+0.2.0
+[stderr]
+1 result
+[exit 0]
+[requests]
+(none)
+
+# Save a CSV preference and redirect stdout
+$ mkdir -p "$HOME/.validin" && echo '{"output_format":"csv"}' > "$HOME/.validin/config.json"
+[exit 0]
+[requests]
+(none)
+
+$ validin version > "$HOME/version.csv" && cat "$HOME/version.csv"
+[stdout]
+version
+0.2.0
+[exit 0]
+[requests]
+(none)
+
+# A flag overrides the saved format for one invocation
+$ validin version --json
+[stdout]
+{"command":"version","query":{},"count":1,"truncated":false,"results":[{"version":"0.2.0"}],"errors":[]}
+[exit 0]
+[requests]
+(none)
+
+$ validin version | cat
+[stdout]
+version
+0.2.0
+[exit 0]
+[requests]
+(none)
+
+# An older config without a format still works
+$ echo '{}' > "$HOME/.validin/config.json" && validin version
+[stdout]
+VERSION
+0.2.0
+[stderr]
+1 result
+[exit 0]
 [requests]
 (none)

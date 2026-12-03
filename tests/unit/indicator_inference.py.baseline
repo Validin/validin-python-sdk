@@ -23,10 +23,18 @@
 '_k2n1y4vw3qtb4skdx9e7dxt97qrmmq9'       string
 'foo_bar.example.co_m'                   string
 'foo.bar_baz.com'                        string
-'example.c'                              string
-'example.1com'                           string
-'a.b.c0m'                                string
+'example.c'                              domain
+'example.1com'                           domain
+'a.b.c0m'                                domain
+'node.123'                               domain
 '-a.com'                                 string
+'aaaaaaaaaaaaaaaa'                       string
+'fffffffffffffffff'                      string
+'0123456789aBcDeF01'                     hash
+'999999999999999999'                     hash
+'aaaaaaaaaaaaaaaaaaa'                    string
+'aaaaaaaaaaaaaaaaag'                     string
+'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF' hash
 'a..com'                                 string
 '-'                                      string
 '/regex/'                                string
@@ -41,7 +49,10 @@
 '_DMARC.Example.COM.'                    domain _dmarc.example.com
 'пример.рф'                              domain xn--e1afmkfd.xn--p1ai
 
-# CLI parsing: a hash where hashes are accepted, else a string; --as overrides the shape
+# CLI parsing: inferred hashes require a command that accepts hashes. --as string overrides inference
 md5, hash accepted: hash
-md5, hash not accepted: string
+md5, hash not accepted, string accepted: string
+md5, neither hash nor string accepted: unsupported_indicator
+md5 --as hash, hash not accepted: unsupported_indicator
+md5 --as string: string
 _dmarc.example.com --as string: string

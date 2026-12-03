@@ -1,11 +1,11 @@
 # html (the default) asks for parsed fields and passes --date; the body is decoded, resources and indicators counted
-validin content fc742437c62fa1e248680e0035bafbc55923423b --date 2026-11-30
+validin content fc742437c62fa1e248680e0035bafbc55923423b --date 2026-11-30 --json
 # cert: subject, issuer and validity are parsed from the dump; no include_parsed, no html field
-validin content fc742437c62fa1e248680e0035bafbc55923423b --kind cert
+validin content fc742437c62fa1e248680e0035bafbc55923423b --kind cert --json
 # cert -o list prints the PEM
 validin content fc742437c62fa1e248680e0035bafbc55923423b --kind cert -o list
 # favicon is looked up by MD5; size is the decoded length, data_b64 is kept
-validin content d41d8cd98f00b204e9800998ecf8427e --kind favicon
+validin content d41d8cd98f00b204e9800998ecf8427e --kind favicon --json
 # the hash length must match the kind; no request is made
-validin content fc742437c62fa1e248680e0035bafbc55923423b --kind favicon
-validin content d41d8cd98f00b204e9800998ecf8427e
+validin content fc742437c62fa1e248680e0035bafbc55923423b --kind favicon --json
+validin content d41d8cd98f00b204e9800998ecf8427e --json

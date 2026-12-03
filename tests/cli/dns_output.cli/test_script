@@ -1,5 +1,5 @@
-# Piped output defaults to one compact JSON envelope
-validin dns example.com --limit 10
+# Explicit JSON produces one compact envelope in a pipe
+validin dns example.com --limit 10 --json
 # Each output format
 validin dns example.com -o table
 validin dns example.com -o jsonl
@@ -9,4 +9,21 @@ validin dns example.com --json
 # Indicators from stdin: comments, blank lines and duplicates are dropped
 printf 'a.com\n# note\n\nb.com\na.com\n' | validin dns - -o list
 # --as forces a string search
-validin dns example.com --as string
+validin dns example.com --as string --json
+# Piped indicators: same filtering and deduplication without a dash
+printf 'a.com\n# note\n\nb.com\na.com\n' | validin dns -o list
+# Arguments win: piped stdin is left unread, so only a.com is looked up
+printf 'b.com\n' | validin dns a.com -o list
+# Asking for both sources with '-' is a usage error before any API request
+printf 'b.com\n' | validin dns a.com - --json
+# Redirected stdin is also left unread when arguments are given
+printf '# note\n\na.com\n' > "$TMPDIR/indicators" && validin dns a.com --json < "$TMPDIR/indicators"
+# A shell loop keeps its input: each iteration sees its own line
+printf 'a.com\nb.com\n' | while read d; do echo "loop: $d"; validin dns "$d" -o list; done
+# Comments and empty input do not conflict with an explicit indicator
+printf '# comment\n\n' | validin dns a.com -o list
+validin dns a.com -o list < /dev/null
+# Empty redirected stdin is a usage error
+validin dns --json < /dev/null
+# A hex-only token is searched as text where a command takes no hashes
+validin dns 1a2b3c4d5e6f7a8b9c0d --json

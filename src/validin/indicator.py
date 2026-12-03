@@ -30,12 +30,9 @@ class IndicatorType(str, Enum):
         return cls.STRING
 
 
-# Validin indexes domain names using these 39 characters. A value is only
-# typed as a domain when it can reasonably name one: the portal's
-# SerJudy::Util.valid_domain? rules, plus at least two labels so single words
-# (a registrar such as "MarkMonitor", a TXT token) stay strings.
+# Require a dotted name so single words such as registrar names stay strings.
 _DOMAIN_CHARS = re.compile(r"[a-z0-9._-]+")
-_DIGIT = re.compile(r"[0-9]")
+_HEX_CHARS = re.compile(r"[0-9a-fA-F]+")
 
 
 def _is_domain_value(value: str) -> bool:
@@ -60,10 +57,7 @@ def _is_domain_value(value: str) -> bool:
         # Underscores are allowed below the registered name (_dmarc, _domainkey).
         if index >= len(labels) - 2 and "_" in label:
             return False
-    tld = labels[-1]
-    if len(tld) < 2 or tld[0].isdigit():
-        return False
-    return tld.startswith("xn--") or not _DIGIT.search(tld)
+    return True
 
 
 def _is_cidr(value: str) -> bool:
@@ -92,6 +86,9 @@ def infer_indicator_type(value: str) -> IndicatorType:
 
     if _is_cidr(value):
         return IndicatorType.CIDR
+
+    if len(value) > 16 and len(value) % 2 == 0 and _HEX_CHARS.fullmatch(value):
+        return IndicatorType.HASH
 
     if _is_domain_value(value):
         return IndicatorType.DOMAIN

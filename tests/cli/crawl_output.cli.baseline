@@ -1,5 +1,5 @@
 # a hash search: the _DOC_ID suffix is stripped from the type, and the response drops its numeric "type"
-$ validin crawl fc742437c62fa1e248680e0035bafbc55923423b
+$ validin crawl fc742437c62fa1e248680e0035bafbc55923423b --json
 [stdout]
 {"command":"crawl","query":{"indicators":["fc742437c62fa1e248680e0035bafbc55923423b"],"limit":100},"count":1,"truncated":false,"results":[{"key":"fc742437c62fa1e248680e0035bafbc55923423b","key_type":"hash","type":"BODY_SHA1","first_seen":"2025-12-01T00:00:00+00:00","last_seen":"2025-12-01T00:00:00+00:00","response":{"host":{"value":"a.example","type":"domain"},"ip":{"value":"192.0.2.1","type":"ip"},"scheme":null,"port":443,"time":null,"banner":null,"banner_b64":null,"title":"T","meta":[],"length":null,"ext_links":null,"body_hash":null,"favicon_hash":null,"class_0_hash":null,"class_1_hash":null,"banner_0_hash":null,"header_hash":null,"date_info":null,"start_line":null,"response_line":"HTTP/1.1 200 OK","banner_full":[]}}],"errors":[]}
 [exit 0]
@@ -18,7 +18,7 @@ fc742437c62fa1e248680e0035bafbc55923423b  a.example  192.0.2.1  443   HTTP/1.1 2
 GET /api/axon/domain/crawl/history/a.example?limit=100 -> 200
 
 # --first-seen/--last-seen are sent as a date window
-$ validin crawl a.example --first-seen 2026-11-01 --last-seen 2026-11-15
+$ validin crawl a.example --first-seen 2026-11-01 --last-seen 2026-11-15 --json
 [stdout]
 {"command":"crawl","query":{"indicators":["a.example"],"limit":100,"first_seen":"2026-11-01","last_seen":"2026-11-15"},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]
@@ -26,14 +26,14 @@ $ validin crawl a.example --first-seen 2026-11-01 --last-seen 2026-11-15
 GET /api/axon/domain/crawl/history/a.example?limit=100&first_seen=2026-11-01&last_seen=2026-11-15 -> 200
 
 # --lookback with --first-seen or --last-seen is a usage error (exit 2, no request), on every command with both
-$ validin crawl a.example --lookback 7 --first-seen 2026-11-01
+$ validin crawl a.example --lookback 7 --first-seen 2026-11-01 --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--lookback can't be combined with --first-seen.","hint":"Use --lookback for the last N days, or --first-seen/--last-seen for a date range."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin crawl a.example --lookback 7 --first-seen 2026-11-01 --last-seen 2026-11-15
+$ validin crawl a.example --lookback 7 --first-seen 2026-11-01 --last-seen 2026-11-15 --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--lookback can't be combined with --first-seen or --last-seen.","hint":"Use --lookback for the last N days, or --first-seen/--last-seen for a date range."}}
 [exit 2]

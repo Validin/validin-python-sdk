@@ -5,19 +5,19 @@ from __future__ import annotations
 import sys
 
 from validin.cli import render
-from validin.cli.config import ENV_API_KEY
+from validin._config import ENV_API_KEY, load_config
+from validin.cli.config import output_format
 from validin.cli.runner import EXIT_OK, EXIT_USAGE
 
 
 def register(subparsers) -> None:
     p = subparsers.add_parser(
         "setup",
-        help="Interactively save your API key and endpoint, and set up tab completion "
+        help="Interactively save your API key, endpoint and output format, and set up tab completion "
              "(needs a terminal).",
-        description="Prompts for an API key (input hidden) and endpoint, verifies them against "
-                    f"the API, and saves them to ~/.validin/config.json. Then offers tab completion "
-                    "for bash, zsh or fish (rerun it to refresh). In scripts or agents, "
-                    f"set {ENV_API_KEY} instead.",
+        description="Verify your API key and endpoint, choose a default output format, "
+                    "and save these settings to ~/.validin/config.json. You can also enable "
+                    f"shell completion. For unattended setup, set {ENV_API_KEY} in the environment.",
     )
     p.set_defaults(setup=True)
 
@@ -29,7 +29,7 @@ def run(stdin=None, stdout=None, stderr=None) -> int:
             {"code": "not_interactive", "status": None,
              "message": "`validin setup` is interactive and needs a terminal.",
              "hint": f"Set {ENV_API_KEY} (and optionally VALIDIN_BASE_URL) instead."},
-            render.default_format(stdout), stderr,
+            output_format(load_config()), stderr,
         )
         return EXIT_USAGE
 

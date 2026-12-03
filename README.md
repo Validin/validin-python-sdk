@@ -19,7 +19,7 @@ from validin import Client
 
 ## Configuration
 
-The client requires an API key. The simplest approach is to set environment variables:
+Run `validin setup` once to save your API key and endpoint. Python scripts running as the same user can then call `Client()`. For CI or a one-off session, set environment variables:
 
 ```bash
 export VALIDIN_API_KEY="your-api-key"
@@ -39,12 +39,12 @@ from validin import Client
 client = Client(api_key="your-api-key", base_url="https://your-enterprise-endpoint.example.com")
 ```
 
-If `base_url` is not provided, the client defaults to `https://app.validin.com`.
+For each setting, the SDK checks constructor arguments, environment variables, then the saved config. The fallback endpoint is `https://app.validin.com`.
 
 ## Data and Privacy
 
 The SDK, the `validin` CLI and the agent skills talk to one server: the Validin API at
-`https://app.validin.com`, or the endpoint set in `VALIDIN_BASE_URL` / `base_url`. Requests use
+`https://app.validin.com`, or the endpoint you configure. Requests use
 HTTPS. Nothing is sent anywhere else, and there is no telemetry or usage reporting.
 
 **Sent to the Validin API**, only as part of the request you make:
@@ -61,7 +61,7 @@ infrastructure, not your machine. The SDK never contacts the hosts it looks up.
 
 **Stored on your machine:**
 
-- `validin setup` saves your API key and endpoint to `~/.validin/config.json`. The file is
+- `validin setup` saves your API key, endpoint and default output format to `~/.validin/config.json`. The file is
   readable only by you (mode `0600`) in a directory only you can open (`0700`). Setting
   `VALIDIN_API_KEY` instead keeps the key out of that file.
 - Shell completion, if you enable it, writes a completion script and adds one line to your
@@ -94,11 +94,17 @@ Installing the package also installs a `validin` command:
 ```bash
 validin setup                 # save your API key
 validin dns example.com
-validin lookalikes acme.com -o list | validin reputation -
+validin lookalikes acme.com -o list | validin reputation
 validin pivots example.com    # where a value was seen on other hosts (links, certs, redirects...)
 validin threat show sdbot     # named threats, their indicators and reports
 validin commands --json       # every command, option and output field
 ```
+
+Omit the indicators to read them from a pipe or file, as in `validin dns < domains.txt`. When you give indicators as arguments, stdin is not read, so the CLI works inside `while read` loops.
+
+The CLI uses the format you choose in `validin setup` for terminals, pipes and redirected files.
+The default is `table`. Use `--json` or `-o FORMAT` to override it for one command.
+Scripts that read JSON should request it explicitly, for example `validin dns example.com --json | jq .count`.
 
 ### Shell completion
 
@@ -146,8 +152,7 @@ codex plugin add validin@validin
 **Other agents** (Cursor, Windsurf, Cline, ...): the skills are plain Markdown. Point your
 agent's rules file or `AGENTS.md` at `skills/<name>/SKILL.md`.
 
-The skills need the CLI installed (`pip install validin-sdk==0.2.0`) and `VALIDIN_API_KEY` set in the
-agent's environment.
+The skills need the CLI installed (`pip install validin-sdk==0.2.0`) and access to a saved API key or `VALIDIN_API_KEY` in the agent's environment.
 
 ## Core Concepts
 
@@ -493,7 +498,7 @@ Feed a row's `value` back in to pivot again.
 Supports bulk queries. Options: `category`, `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`,
 `wildcard`. Categories are case-insensitive and accept the `HOST-X` / `X-IP` forms. Known names per
 type are in `validin.PIVOT_CATEGORIES`. An IP takes only `LOCATION_IP4` (redirects to it). An unknown category returns
-no records rather than an error. 32/40/64-hex strings are treated as hashes.
+no records rather than an error. An even-length string of 18 or more hexadecimal characters is inferred as a hash.
 
 ---
 
@@ -727,8 +732,8 @@ and saved JSON fixtures before upgrading:
 - `CertificateObservation.to_dict()` omits `type` and `time`; those attributes
   remain accessible on the object. `HostResponse.to_dict()` omits `type`;
   its `time` field remains. Use the enclosing record's type for record dispatch.
-- `host_responses()` accepts domains, IPs, CIDRs, and explicit hash indicators;
-  free-text strings now raise `ValueError`. Use `pivots()` for text searches.
+- `host_responses()` accepts domains, IPs, CIDRs, and hashes.
+  Free-text strings raise `ValueError`. Use `pivots()` for text searches.
 - Bulk lookups report per-indicator API failures, including 404s, in
   `ResultSet.errors` instead of silently skipping missing indicators.
   Authentication and rate-limit failures still stop the batch.

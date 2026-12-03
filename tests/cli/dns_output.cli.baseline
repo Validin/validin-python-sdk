@@ -1,5 +1,5 @@
-# Piped output defaults to one compact JSON envelope
-$ validin dns example.com --limit 10
+# Explicit JSON produces one compact envelope in a pipe
+$ validin dns example.com --limit 10 --json
 [stdout]
 {"command":"dns","query":{"indicators":["example.com"],"limit":10},"count":2,"truncated":true,"results":[{"key":"example.com","key_type":"domain","type":"A","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"93.184.215.14","value_type":"ip"},{"key":"example.com","key_type":"domain","type":"NS","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"a.iana-servers.net","value_type":"domain"}],"errors":[]}
 [exit 0]
@@ -13,7 +13,7 @@ KEY          TYPE  VALUE               FIRST_SEEN  LAST_SEEN
 example.com  A     93.184.215.14       2024-10-01  2024-11-13
 example.com  NS    a.iana-servers.net  2024-10-01  2024-11-13
 [stderr]
-2 results (truncated by the API limit; raise --limit or narrow the query)
+* 2 results (truncated by the API limit; raise --limit or narrow the query)
 [exit 0]
 [requests]
 GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
@@ -61,9 +61,91 @@ GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
 GET /api/axon/domain/dns/history/b.com?limit=100 -> 200
 
 # --as forces a string search
-$ validin dns example.com --as string
+$ validin dns example.com --as string --json
 [stdout]
 {"command":"dns","query":{"indicators":["example.com"],"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]
 [requests]
 GET /api/axon/string/dns/history?limit=100&string=example.com -> 200
+
+# Piped indicators: same filtering and deduplication without a dash
+$ printf 'a.com\n# note\n\nb.com\na.com\n' | validin dns -o list
+[stdout]
+93.184.215.14
+a.iana-servers.net
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
+GET /api/axon/domain/dns/history/b.com?limit=100 -> 200
+
+# Arguments win: piped stdin is left unread, so only a.com is looked up
+$ printf 'b.com\n' | validin dns a.com -o list
+[stdout]
+93.184.215.14
+a.iana-servers.net
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
+
+# Asking for both sources with '-' is a usage error before any API request
+$ printf 'b.com\n' | validin dns a.com - --json
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Indicators supplied on the command line and stdin. Use one input source."}}
+[exit 2]
+[requests]
+(none)
+
+# Redirected stdin is also left unread when arguments are given
+$ printf '# note\n\na.com\n' > "$TMPDIR/indicators" && validin dns a.com --json < "$TMPDIR/indicators"
+[stdout]
+{"command":"dns","query":{"indicators":["a.com"],"limit":100},"count":2,"truncated":true,"results":[{"key":"example.com","key_type":"domain","type":"A","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"93.184.215.14","value_type":"ip"},{"key":"example.com","key_type":"domain","type":"NS","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"a.iana-servers.net","value_type":"domain"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
+
+# A shell loop keeps its input: each iteration sees its own line
+$ printf 'a.com\nb.com\n' | while read d; do echo "loop: $d"; validin dns "$d" -o list; done
+[stdout]
+loop: a.com
+93.184.215.14
+a.iana-servers.net
+loop: b.com
+93.184.215.14
+a.iana-servers.net
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
+GET /api/axon/domain/dns/history/b.com?limit=100 -> 200
+
+# Comments and empty input do not conflict with an explicit indicator
+$ printf '# comment\n\n' | validin dns a.com -o list
+[stdout]
+93.184.215.14
+a.iana-servers.net
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
+
+$ validin dns a.com -o list < /dev/null
+[stdout]
+93.184.215.14
+a.iana-servers.net
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
+
+# Empty redirected stdin is a usage error
+$ validin dns --json < /dev/null
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"No valid indicators given."}}
+[exit 2]
+[requests]
+(none)
+
+# A hex-only token is searched as text where a command takes no hashes
+$ validin dns 1a2b3c4d5e6f7a8b9c0d --json
+[stdout]
+{"command":"dns","query":{"indicators":["1a2b3c4d5e6f7a8b9c0d"],"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/string/dns/history?limit=100&string=1a2b3c4d5e6f7a8b9c0d -> 200

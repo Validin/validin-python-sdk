@@ -23,7 +23,7 @@ Pass a fingerprint from a crawl result back to `crawl` to get every host and IP 
 ```bash
 validin crawl <body_hash> --json                  # 40-hex SHA-1: type inferred
 validin crawl <banner_0_hash> --json              # 32-hex: type inferred
-validin crawl <header_hash> --as hash --json      # 20-hex: needs --as hash
+validin crawl <header_hash> --json                # 20-hex: type inferred
 validin crawl <hash> --json | jq -r '.results[] | [.response.host.value, .response.ip.value] | @tsv' | sort -u
 ```
 

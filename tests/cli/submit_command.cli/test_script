@@ -6,4 +6,4 @@ validin submit new.example other.example 203.0.113.7 -o table
 # the API took none of them (403 No Domains Submitted): accepted 0
 validin submit unscannable.example --json
 # nothing valid: usage error, no request
-validin submit "not a domain"
+validin submit "not a domain" --json

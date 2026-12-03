@@ -1,13 +1,13 @@
 # dns --extra: the extra-records endpoint; --types is trimmed and joined into categories_include
-validin dns example.com --extra --types "TXT, MX"
+validin dns example.com --extra --types "TXT, MX" --json
 # dns --ptr: reverse lookups for an IP
-validin dns 8.8.8.8 --ptr
+validin dns 8.8.8.8 --ptr --json
 # --ptr rejects a free-text string, naming it; --ptr and --extra together are a usage error
-validin dns "free text" --ptr
-validin dns example.com --ptr --extra
+validin dns "free text" --ptr --json
+validin dns example.com --ptr --extra --json
 # enrich is an alias of reputation: one REPUTATION row with verdict, score and annotations
-validin enrich example.com
+validin enrich example.com --json
 # subdomains accepts a *. prefix (stripped); --annotate sends annotate=intel
 validin subdomains '*.example.com' --annotate -o list
 # lookalikes: repeated --exclude values are joined for the API; the envelope keeps them as given
-validin lookalikes acme.com --exclude a.com,b.com --exclude c.com
+validin lookalikes acme.com --exclude a.com,b.com --exclude c.com --json

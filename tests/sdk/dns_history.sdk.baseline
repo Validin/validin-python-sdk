@@ -69,6 +69,10 @@ enrich: raised UnsupportedIndicatorError: enrich only supports domain or ip indi
 reputation: raised UnsupportedIndicatorError: reputation only supports domain or ip indicators
 certificates: raised UnsupportedIndicatorError: certificates only supports domain indicators
 registration_history: raised UnsupportedIndicatorError: registration_history only supports domain or string indicators
+
+# a hex-only string is a text search here; an explicit hash Indicator is refused
+inferred: 0
+explicit hash: raised UnsupportedIndicatorError: Hash indicators are unsupported for DNS and registration history
 [exit 0]
 
 == REQUESTS ==
@@ -77,3 +81,4 @@ GET /api/axon/ip/dns/history/198.51.100.0/24 -> 200
 GET /api/axon/ip/dns/extra/198.51.100.0/24 -> 200
 GET /api/axon/ip/dns/hostname/198.51.100.0/24 -> 200
 GET /api/axon/ip/crawl/history/198.51.100.0/24 -> 200
+GET /api/axon/string/dns/history?string=1a2b3c4d5e6f7a8b9c0d -> 200

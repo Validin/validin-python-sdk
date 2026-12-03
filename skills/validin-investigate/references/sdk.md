@@ -5,14 +5,12 @@ Use the SDK when an investigation needs logic the shell can't express cleanly. F
 ## Client
 
 ```python
-import os
 from validin import Client
 
-client = Client()                     # reads VALIDIN_API_KEY (and VALIDIN_BASE_URL) from the environment
-client = Client(api_key=os.environ["VALIDIN_API_KEY"], base_url="https://app.validin.com")
+client = Client()
 ```
 
-`Client()` does **not** read `~/.validin/config.json` (only the CLI does). Set `VALIDIN_API_KEY` for scripts.
+`Client()` reads the key and endpoint saved by `validin setup`. Constructor arguments override environment variables, which override the saved settings.
 
 ## Methods
 
@@ -83,7 +81,6 @@ Print `to_rows()` once to confirm field shapes before relying on them. The CLI's
 ## Example: build a YARA sample corpus
 
 ```python
-import os
 from validin import Client
 
 client = Client()

@@ -1,35 +1,35 @@
 # a group without a subcommand prints its help (listing the subcommands) to stderr, exit 2
 validin opendirs
 # lookup: --wildcard and --lookback are passed through; rows are OPENDIR_CRAWL, first seen = crawl start
-validin opendirs lookup evil.example --wildcard --lookback 30
+validin opendirs lookup evil.example --wildcard --lookback 30 --json
 # --wildcard needs domains; no request is made
-validin opendirs lookup 203.0.113.7 --wildcard
+validin opendirs lookup 203.0.113.7 --wildcard --json
 # url: captures of a URL; list prints their ids
 validin opendirs url http://evil.example:8000/payload.exe -o list
 # query: --files asks for matched files; --limit is passed through
-validin opendirs query 'open_dir.file.ext = "exe"' --files --limit 5
+validin opendirs query 'open_dir.file.ext = "exe"' --files --limit 5 --json
 # files: one request per hash; the second hash has no files, which is still success
-validin opendirs files aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+validin opendirs files aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --json
 # ls: -R, --sort and --order map to API params (one page of 1000); table columns
 validin opendirs ls 0123456789abcd -R --sort size --order desc -o table
 # show: a crawl id gives its OPENDIR_CRAWL record
-validin opendirs show 0123456789abcd
+validin opendirs show 0123456789abcd --json
 # a malformed id is a usage error; no request is made
-validin opendirs show xyz
+validin opendirs show xyz --json
 # get into a directory saves as <sha256>.bin, never the remote filename (../../evil.exe)
 mkdir $HOME/dl
-validin opendirs get 0123456789abcd00a1 -O $HOME/dl
+validin opendirs get 0123456789abcd00a1 -O $HOME/dl --json
 ls $HOME/dl && od -An -tx1 $HOME/dl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin
 # get refuses to overwrite an existing file (hint: --force), leaving it untouched
 printf keep > $HOME/sample.bin
-validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/sample.bin
+validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/sample.bin --json
 cat $HOME/sample.bin
 # into a directory, a SHA-256 names the file before download: refused with no request
-validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/dl
+validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/dl --json
 # a file id into a directory has to download to learn the SHA-256, then refuses
-validin opendirs get 0123456789abcd00a1 -O $HOME/dl
+validin opendirs get 0123456789abcd00a1 -O $HOME/dl --json
 # --force overwrites it
-validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/sample.bin --force
+validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/sample.bin --force --json
 od -An -tx1 $HOME/sample.bin
 # get needs a destination (-O): usage error, no request
-validin opendirs get 0123456789abcd00a1
+validin opendirs get 0123456789abcd00a1 --json
