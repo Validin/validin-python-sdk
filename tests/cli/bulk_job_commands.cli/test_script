@@ -1,0 +1,6 @@
+# bulk list --status filters client-side
+validin bulk list --status running
+# killing a job that isn't running reports not_running
+validin bulk kill 0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9
+# bulk edit with nothing to change is a usage error; no request is made
+validin bulk edit 0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9

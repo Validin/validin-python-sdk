@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Open directory lookups: by domain, IP, CIDR, URL, query and file hash; argument checks."""
+
+import json
+
+from harness import attempt, show
+from validin import Client, IndicatorType, OpenDirCapture, OpenDirCrawl, OpenDirFile
+
+SHA256 = "a" * 64
+client = Client()
+
+print("# domain lookup: wildcard, lookback and annotate=intel are sent; crawls are parsed")
+results = client.open_directories("evil.example", wildcard=True, lookback=30, annotate=True)
+crawl = results[0]
+show("is an OpenDirCrawl", isinstance(crawl, OpenDirCrawl))
+show("port, num_files", [crawl.port, crawl.num_files])
+show("started_at", crawl.started_at)
+show("key", crawl.key.value)
+show("values", results.values)
+
+print()
+print("# an IP and a CIDR go to the ip route; first_seen is sent")
+for target in ["203.0.113.7", "203.0.113.0/24"]:
+    attempt(f"open_directories({target!r})", lambda: len(client.open_directories(target, first_seen="2026-10-01")))
+
+print()
+print("# a crawl with no hostname is keyed by its IP")
+with open("crawl.json") as f:
+    crawl = OpenDirCrawl.from_api({**json.load(f), "host": None})
+show("key type", crawl.key.type)
+show("key is an ip", crawl.key.type == IndicatorType.IP)
+
+print()
+print("# wildcard is refused for an IP, and free text is refused, before any request")
+attempt("wildcard with an IP", lambda: client.open_directories("203.0.113.7", wildcard=True))
+attempt("free text", lambda: client.open_directories("free text"))
+
+print()
+print("# a list of indicators is a bulk lookup; results aggregate across indicators")
+results = client.open_directories(["evil.example", "203.0.113.7"])
+show("bulk", results.metadata["bulk"])
+show("aggregate count", len(results.aggregate()))
+
+print()
+print("# URL lookup: url and limit are sent; captures are parsed; 'limited' is kept")
+results = client.open_directories_by_url("http://evil.example:8000/payload.exe", limit=10)
+show("is an OpenDirCapture", isinstance(results[0], OpenDirCapture))
+show("kind", results[0].kind)
+show("limited", results.limited)
+print("# a URL without http(s):// is refused before any request")
+attempt("no scheme", lambda: client.open_directories_by_url("evil.example/payload.exe"))
+
+print()
+print("# query with include_files: matched files are parsed; timed_out lands in metadata")
+results = client.query_open_directories('open_dir.file.ext = "exe"', include_files=True, limit=100)
+crawl = results[0]
+show("matched_files_total", crawl.matched_files_total)
+show("matched file is an OpenDirFile", isinstance(crawl.matched_files[0], OpenDirFile))
+show("timed_out", results.metadata["timed_out"])
+print("# a limit over 20,000 is refused before any request")
+attempt("limit 20001", lambda: client.query_open_directories('open_dir.file.ext = "exe"', limit=20_001))
+
+print()
+print("# files by hash: the hash is lower-cased in the path; host and port are parsed; key is the hash")
+results = client.open_directory_files_by_hash(SHA256.upper(), limit=5)
+file = results[0]
+show("host, port", [file.host, file.port])
+show("key is the sha256", file.key.value == SHA256)
+print("# something that is not a hash is refused before any request")
+attempt("not-a-hash", lambda: client.open_directory_files_by_hash("not-a-hash"))

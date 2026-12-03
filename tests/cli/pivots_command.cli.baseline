@@ -1,0 +1,155 @@
+# a domain: reverse links as rows with category and relation; -o list prints the values
+$ validin pivots example.com -o table
+[stdout]
+KEY          CATEGORY       RELATION  VALUE             VALUE_TYPE  FIRST_SEEN  LAST_SEEN
+example.com  ANCHORS_LINKS  ip        203.0.113.10      ip          2026-12-01  2026-12-02
+example.com  ANCHORS_LINKS  host      lure.example.net  domain      2026-12-01  2026-12-02
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/domain/pivots/example.com?limit=100 -> 200
+
+$ validin pivots example.com -o list
+[stdout]
+203.0.113.10
+lure.example.net
+[exit 0]
+[requests]
+GET /api/axon/domain/pivots/example.com?limit=100 -> 200
+
+# --category accepts any case and the HOST-/-IP forms; the request uses the bare name
+$ validin pivots example.com --category host-js_links -o table
+[stdout]
+KEY          CATEGORY  RELATION  VALUE            VALUE_TYPE  FIRST_SEEN  LAST_SEEN
+example.com  JS_LINKS  ip        203.0.113.11     ip          2026-12-01  2026-12-02
+example.com  JS_LINKS  host      cdn.example.org  domain      2026-12-01  2026-12-02
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/domain/pivots/example.com/JS_LINKS?limit=100 -> 200
+
+# an IP: its own responses (relation observed_on); --lookback is sent
+$ validin pivots 203.0.113.7 --lookback 7 -o table
+[stdout]
+KEY          CATEGORY     RELATION     VALUE                                     VALUE_TYPE  FIRST_SEEN  LAST_SEEN
+203.0.113.7  SERVER       observed_on  nginx                                     string      2026-12-01  2026-12-02
+203.0.113.7  HEADER_HASH  observed_on  f503f686e6dea6014952                      hash        2026-12-01  2026-12-02
+203.0.113.7  BODY_SHA1    observed_on  0bba4fbafe843875ad097f9310788ee6a6fc577b  hash        2026-12-01  2026-12-02
+[stderr]
+3 results (truncated by the API limit; raise --limit or narrow the query)
+[exit 0]
+[requests]
+GET /api/axon/ip/pivots/203.0.113.7?limit=100&lookback=7 -> 200
+
+# an IP takes the LOCATION_IP4 category, hosts redirecting to it (pivots2 route)
+$ validin pivots 203.0.113.7 --category LOCATION_IP4 -o jsonl
+[stdout]
+{"key":"203.0.113.7","key_type":"ip","type":"LOCATION_IP4-IP","first_seen":"2026-12-01T00:00:00+00:00","last_seen":"2026-12-02T00:00:00+00:00","category":"LOCATION_IP4","relation":"ip","value":"203.0.113.8","value_type":"ip"}
+[exit 0]
+[requests]
+GET /api/axon/ip/pivots2/203.0.113.7/LOCATION_IP4?limit=100 -> 200
+
+# hashes are recognized by length; strings need --as string
+$ validin pivots 0bba4fbafe843875ad097f9310788ee6a6fc577b --category BODY_SHA1 -o table
+[stdout]
+KEY                                       CATEGORY   RELATION  VALUE              VALUE_TYPE  FIRST_SEEN  LAST_SEEN
+0bba4fbafe843875ad097f9310788ee6a6fc577b  BODY_SHA1  ip        203.0.113.7        ip          2026-12-01  2026-12-02
+0bba4fbafe843875ad097f9310788ee6a6fc577b  BODY_SHA1  host      phish.example.net  domain      2026-12-01  2026-12-02
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/hash/pivots/0bba4fbafe843875ad097f9310788ee6a6fc577b/BODY_SHA1?limit=100 -> 200
+
+$ validin pivots nginx --as string --category SERVER -o list
+[stdout]
+203.0.113.9
+www.example.org
+[exit 0]
+[requests]
+GET /api/axon/string/pivots2/SERVER?string=nginx&limit=100 -> 200
+
+# --annotate adds key_intel
+$ validin pivots 203.0.113.7 --annotate -o jsonl
+[stdout]
+{"key":"203.0.113.7","key_type":"ip","type":"HOST-SERVER","first_seen":"2026-12-01T00:00:00+00:00","last_seen":"2026-12-02T00:00:00+00:00","category":"SERVER","relation":"observed_on","value":"nginx","value_type":"string","key_intel":{"score":null,"verdict":null,"reasons":["Example Group (Malware)"],"informational":{"structure":{"fqdn":"203.0.113.7"}},"annotations":[{"description":null,"key":"203.0.113.7","key_type":"ip","value":"1","value_type":"RAW","category":"risk","risk_cat":"malicious","title":"Example Group (Malware)","help_text":"Observed on Maltrail.","score":9,"weight":5}]}}
+[exit 0]
+[requests]
+GET /api/axon/ip/pivots/203.0.113.7?limit=100&annotate=intel -> 200
+
+# an unknown category: sent anyway, nothing back, and a note on stderr (JSON when -o json)
+$ validin pivots example.com --category NOT_A_CATEGORY -o table
+[stderr]
+note: NOT_A_CATEGORY isn't a known pivot category for domain lookups, and unknown categories return no records. Known categories: `validin commands --json` (pivots --category).
+0 results
+[exit 0]
+[requests]
+GET /api/axon/domain/pivots/example.com/NOT_A_CATEGORY?limit=100 -> 200
+
+$ validin pivots example.com --category NOT_A_CATEGORY --json
+[stdout]
+{"command":"pivots","query":{"indicators":["example.com"],"category":"NOT_A_CATEGORY","limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[stderr]
+{"note":"NOT_A_CATEGORY isn't a known pivot category for domain lookups, and unknown categories return no records. Known categories: `validin commands --json` (pivots --category)."}
+[exit 0]
+[requests]
+GET /api/axon/domain/pivots/example.com/NOT_A_CATEGORY?limit=100 -> 200
+
+$ validin pivots 203.0.113.7 --category BODY_SHA1 -o table
+[stderr]
+note: BODY_SHA1 isn't a known pivot category for ip lookups, and unknown categories return no records. Known categories: `validin commands --json` (pivots --category). An IP takes only LOCATION_IP4 (hosts that redirect to it); drop --category to also see what the IP itself served.
+0 results
+[exit 0]
+[requests]
+GET /api/axon/ip/pivots2/203.0.113.7/BODY_SHA1?limit=100 -> 200
+
+# a failed request gets an error row, not the note
+$ validin pivots missing.example --category NOT_A_CATEGORY -o table
+[stderr]
+0 results
+error: missing.example: boom [server_error]
+[exit 1]
+[requests]
+GET /api/axon/domain/pivots/missing.example/NOT_A_CATEGORY?limit=100 -> 500
+GET /api/axon/domain/pivots/missing.example/NOT_A_CATEGORY?limit=100 -> 500
+GET /api/axon/domain/pivots/missing.example/NOT_A_CATEGORY?limit=100 -> 500
+
+# usage errors make no request: a CIDR with a category, a malformed category, lookback with dates
+$ validin pivots 203.0.113.0/30 --category SERVER
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--category isn't available for CIDR lookups.","hint":"Query the IPs one by one, or drop --category."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin pivots example.com --category "two words"
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Invalid pivot category 'two words': use letters, digits and underscores, e.g. TITLE or BODY_SHA1"}}
+[exit 2]
+[requests]
+(none)
+
+$ validin pivots example.com --lookback 7 --first-seen 2026-11-01
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--lookback can't be combined with --first-seen.","hint":"Use --lookback for the last N days, or --first-seen/--last-seen for a date range."}}
+[exit 2]
+[requests]
+(none)
+
+# one indicator failing is a partial result (exit 5)
+$ validin pivots example.com missing.example -o table
+[stdout]
+KEY          CATEGORY       RELATION  VALUE             VALUE_TYPE  FIRST_SEEN  LAST_SEEN
+example.com  ANCHORS_LINKS  ip        203.0.113.10      ip          2026-12-01  2026-12-02
+example.com  ANCHORS_LINKS  host      lure.example.net  domain      2026-12-01  2026-12-02
+[stderr]
+2 results
+error: missing.example: boom [server_error]
+[exit 5]
+[requests]
+GET /api/axon/domain/pivots/example.com?limit=100 -> 200
+GET /api/axon/domain/pivots/missing.example?limit=100 -> 500
+GET /api/axon/domain/pivots/missing.example?limit=100 -> 500
+GET /api/axon/domain/pivots/missing.example?limit=100 -> 500

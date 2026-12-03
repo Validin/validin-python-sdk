@@ -1,0 +1,145 @@
+[stdout]
+# default: mode=rdap, normalize=true; a normalized doc becomes a LIVE_RDAP RegistrationRecord
+record classes:
+  [
+    "RegistrationRecord",
+    "Registration"
+  ]
+is RegistrationRecord/Registration: true
+type: LIVE_RDAP
+registrar: RESERVED-Internet Assigned Numbers Authority
+nameservers:
+  [
+    "a.iana-servers.net",
+    "b.iana-servers.net"
+  ]
+registered:
+  [
+    "1995-08-14T04:00:00+00:00"
+  ]
+deleted:
+  [
+    "2027-01-01T00:00:00+00:00"
+  ]
+protocol: RDAP
+keys_str:
+  [
+    "example.com"
+  ]
+row:
+  {
+    "first_seen": null,
+    "key": "example.com",
+    "key_type": "domain",
+    "last_seen": null,
+    "registration": {
+      "changed": [],
+      "country": null,
+      "deleted": [
+        "2027-01-01T00:00:00+00:00"
+      ],
+      "domain": {
+        "type": "domain",
+        "value": "example.com"
+      },
+      "end_ip": null,
+      "expires": [
+        "2026-08-13T04:00:00+00:00"
+      ],
+      "handle": null,
+      "nameservers": [
+        {
+          "type": "domain",
+          "value": "a.iana-servers.net"
+        },
+        {
+          "type": "domain",
+          "value": "b.iana-servers.net"
+        }
+      ],
+      "netname": null,
+      "network": [],
+      "org": null,
+      "protocol": "RDAP",
+      "registered": [
+        "1995-08-14T04:00:00+00:00"
+      ],
+      "registrar": {
+        "type": "string",
+        "value": "RESERVED-Internet Assigned Numbers Authority"
+      },
+      "server": "rdap",
+      "snapshot_date": null,
+      "source": "rdap",
+      "start_ip": null,
+      "status": [],
+      "transfer": [],
+      "updated": []
+    },
+    "type": "LIVE_RDAP"
+  }
+
+# normalize=False keeps the registry JSON; the fetch date is the snapshot date and first/last seen
+is RegistrationRecord: true
+type: LIVE_RDAP
+raw rdap:
+  {
+    "ldhName": "example.com",
+    "secureDNS": {
+      "delegationSigned": false
+    }
+  }
+domain: example.com
+snapshot_date: "2026-01-01T00:00:00+00:00"
+first_seen: "2026-01-01T00:00:00+00:00"
+last_seen: "2026-01-01T00:00:00+00:00"
+
+# mode is case-insensitive: WHOIS is sent as whois and gives a LIVE_WHOIS record
+type: LIVE_WHOIS
+protocol: WHOIS
+raw whois lines:
+  [
+    "Domain Name: EXAMPLE.COM",
+    "Registrar: RESERVED-Internet Assigned Numbers Authority"
+  ]
+
+# IPs and CIDRs go to the ip route; an IP registration has no domain, so domain is the key
+8.8.8.8:
+  {
+    "domain is key": true,
+    "key": "8.8.8.8",
+    "key_type": "ip"
+  }
+8.8.8.0/24:
+  {
+    "domain is key": true,
+    "key": "8.8.8.0/24",
+    "key_type": "cidr"
+  }
+
+# bulk: one request per indicator, records aggregated
+bulk: true
+records: 2
+
+# validation happens before any request: bad mode, free text
+mode=dns: raised ValueError: mode must be 'rdap' or 'whois'
+free text: raised UnsupportedIndicatorError: live_registration supports domain, ip, or cidr indicators
+
+# the portal's 403 'unavailable' answer raises an ApiError
+uncached.com: raised ApiError:
+  {
+    "code": "forbidden",
+    "message": "Live Registration Scanning is currently unavailable. Please try again later",
+    "status": 403
+  }
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/domain/registration/live/example.com?mode=rdap&normalize=true -> 200
+GET /api/axon/domain/registration/live/example.com?mode=rdap&normalize=false -> 200
+GET /api/axon/domain/registration/live/example.com?mode=whois&normalize=false -> 200
+GET /api/axon/ip/registration/live/8.8.8.8?mode=rdap&normalize=false -> 200
+GET /api/axon/ip/registration/live/8.8.8.0/24?mode=rdap&normalize=false -> 200
+GET /api/axon/domain/registration/live/example.com?mode=rdap&normalize=true -> 200
+GET /api/axon/ip/registration/live/8.8.8.8?mode=rdap&normalize=true -> 200
+GET /api/axon/domain/registration/live/uncached.com?mode=rdap&normalize=true -> 403

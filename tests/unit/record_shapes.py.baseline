@@ -1,0 +1,503 @@
+# HTTP status -> error code
+400 bad_request
+401 auth_failed
+403 forbidden
+404 not_found
+429 rate_limited
+502 server_error
+418 api_error
+
+# an ApiError keeps a non-JSON body as its message
+message: <html>Bad Gateway</html>
+
+# open-directory records: first five keys are the core fields; a crawl with no end time
+# uses its start as last_seen
+OpenDirCrawl:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "crawl_id": "00000000000000",
+      "ended_at": null,
+      "error": null,
+      "first_seen": "2026-11-01T00:00:00+00:00",
+      "host": "evil.example",
+      "ip": null,
+      "key": "evil.example",
+      "key_type": "domain",
+      "last_seen": "2026-11-01T00:00:00+00:00",
+      "num_dirs": null,
+      "num_files": null,
+      "origin": null,
+      "path": null,
+      "port": null,
+      "scheme": null,
+      "server": null,
+      "started_at": "2026-11-01T00:00:00+00:00",
+      "total_bytes": null,
+      "type": "OPENDIR_CRAWL",
+      "url": null
+    }
+  }
+OpenDirFile:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "captured_bytes": null,
+      "crawl_id": null,
+      "error": null,
+      "fetched_at": "2026-11-01T00:00:00+00:00",
+      "file_id": "000000000000000000",
+      "filename": null,
+      "first_seen": "2026-11-01T00:00:00+00:00",
+      "host": null,
+      "ip": null,
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "key_type": "hash",
+      "last_modified": null,
+      "last_seen": "2026-11-01T00:00:00+00:00",
+      "md5": null,
+      "mime_type": null,
+      "parent_id": null,
+      "path": null,
+      "port": null,
+      "scheme": null,
+      "server_content_type": null,
+      "sha1": null,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "size": null,
+      "type": "OPENDIR_FILE",
+      "url": null
+    }
+  }
+OpenDirDirectory:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "crawl_id": null,
+      "error": null,
+      "fetched_at": null,
+      "fetched_bytes": null,
+      "first_seen": null,
+      "id": "000000000000000000",
+      "key": "000000000000000000",
+      "key_type": "opendir_id",
+      "last_seen": null,
+      "num_dirs": null,
+      "num_files": null,
+      "parent_id": null,
+      "path": null,
+      "title": null,
+      "type": "OPENDIR_DIR",
+      "url": null
+    }
+  }
+OpenDirEntry:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "fetched": false,
+      "fetched_bytes": null,
+      "first_seen": null,
+      "id": null,
+      "item_count": null,
+      "key": "/tools",
+      "key_type": "path",
+      "last_modified": null,
+      "last_seen": null,
+      "md5": null,
+      "mime_type": null,
+      "name": null,
+      "path": "/tools",
+      "sha1": null,
+      "sha256": null,
+      "size": null,
+      "type": "dir",
+      "url": null
+    }
+  }
+OpenDirCapture:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "crawl_id": null,
+      "error": null,
+      "fetched_at": null,
+      "first_seen": null,
+      "id": "000000000000000000",
+      "key": "000000000000000000",
+      "key_type": "opendir_id",
+      "kind": "file",
+      "last_seen": null,
+      "sha256": null,
+      "size": null,
+      "type": "OPENDIR_CAPTURE"
+    }
+  }
+
+# file content: the dict reports the decoded size, never the bytes (TVo= is b'MZ')
+row:
+  {
+    "file_id": "000000000000000000",
+    "filename": null,
+    "first_seen": null,
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key_type": "hash",
+    "last_seen": null,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "size": 2,
+    "truncated": false,
+    "type": "OPENDIR_CONTENT"
+  }
+bytes in row: false
+
+# project, YARA and scan records: core fields first, snake_case keys, normalized key_type
+Project:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "author": null,
+      "auto_alerts": null,
+      "created": null,
+      "description": null,
+      "first_seen": null,
+      "id": "p1",
+      "indicators_count": null,
+      "key": "p1",
+      "key_type": "project_id",
+      "last_modified": null,
+      "last_seen": null,
+      "name": "X",
+      "tags": [],
+      "tlp": null,
+      "type": "PROJECT",
+      "visibility": null,
+      "yara_rules_count": null
+    }
+  }
+ProjectIndicator:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "added": null,
+      "added_by": null,
+      "alert": false,
+      "first_seen": null,
+      "key": "evil.example",
+      "key_type": "domain",
+      "last_seen": null,
+      "note": null,
+      "tags": [],
+      "type": "PROJECT_INDICATOR"
+    }
+  }
+YaraRule:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "added_by": null,
+      "created_at": null,
+      "first_seen": null,
+      "key": "r1",
+      "key_type": "yara_rule_id",
+      "last_seen": null,
+      "latest_version": 1,
+      "name": null,
+      "project_id": null,
+      "rule_id": "r1",
+      "source": "rule a {}",
+      "tracked": null,
+      "type": "YARA_RULE",
+      "versions": [
+        1,
+        0
+      ]
+    }
+  }
+YaraMatchRecord:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "bytes_received": 10,
+      "first_seen": null,
+      "hash": null,
+      "host": null,
+      "ip": "203.0.113.7",
+      "key": "203.0.113.7",
+      "key_type": "ip",
+      "last_seen": null,
+      "match_time": null,
+      "path": null,
+      "response": null,
+      "response_date": null,
+      "row_ids": [],
+      "title": null,
+      "type": "YARA_MATCH"
+    }
+  }
+ScanJob:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "done": true,
+      "first_seen": null,
+      "key": "s1",
+      "key_type": "scan_id",
+      "last_seen": null,
+      "scan_id": "s1",
+      "status": "finished",
+      "succeeded": true,
+      "type": "SCAN"
+    }
+  }
+
+# reputation reasons: popularity context is skipped, duplicate and empty titles dropped
+reasons:
+  [
+    "Observed on Block Lists (2)",
+    "Observed on Ad Block Lists (8)"
+  ]
+to_dict reasons match: true
+
+# lookalike record: registrar/registered renamed, recent_dns reduced to unique values,
+# empty record types dropped; null registration fields stay null
+row:
+  {
+    "first_seen": "2026-11-30T15:25:00+00:00",
+    "key": "payao.io",
+    "key_type": "domain",
+    "keyword": "paypal",
+    "last_seen": null,
+    "match": "payao",
+    "recent_dns": {
+      "NS": [
+        "zainab.ns.cloudflare.com",
+        "salvador.ns.cloudflare.com"
+      ]
+    },
+    "registered": "2026-11-30T13:31:12+00:00",
+    "registrar": "Cloudflare, Inc",
+    "similarity": 2,
+    "type": "LOOKALIKE",
+    "types": []
+  }
+empty:
+  {
+    "first_seen": null,
+    "key": "x.com",
+    "key_type": "domain",
+    "keyword": null,
+    "last_seen": null,
+    "match": null,
+    "recent_dns": {},
+    "registered": null,
+    "registrar": null,
+    "similarity": null,
+    "type": "LOOKALIKE",
+    "types": []
+  }
+
+# pivot, OSINT and threat records: core fields first; the pivot type splits into
+# category and relation; the threat key's key_type is threat_key, a report's is url
+PivotRecord:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "category": "BODY_SHA1",
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "203.0.113.7",
+      "key_type": "ip",
+      "last_seen": null,
+      "relation": "observed_on",
+      "type": "HOST-BODY_SHA1",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "value_type": "hash"
+    }
+  }
+OsintRecord:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "categories": [
+        "malicious"
+      ],
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "evil.example",
+      "key_type": "domain",
+      "last_seen": "2026-12-02T00:00:00+00:00",
+      "source": "Block List",
+      "tags": [
+        "category/malicious"
+      ],
+      "type": "OSINT",
+      "types": [],
+      "url": null
+    }
+  }
+ThreatGroup:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "activity": {},
+      "activity_period": null,
+      "aliases": [],
+      "category": "malware",
+      "description_references": [],
+      "first_seen": null,
+      "indicator_counts": {},
+      "key": "example_rat",
+      "key_type": "threat_key",
+      "last_seen": "2026-12-01T00:00:00+00:00",
+      "last_updated": "2026-12-01T00:00:00+00:00",
+      "mitre_ttps": [],
+      "name": null,
+      "references_count": 3,
+      "threat_key": "example_rat",
+      "total_indicators": null,
+      "type": "THREAT_GROUP"
+    }
+  }
+ThreatIndicator:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "date_added": "2026-12-01T00:00:00+00:00",
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "evil.example",
+      "key_type": "domain",
+      "last_seen": "2026-12-01T00:00:00+00:00",
+      "threat_key": "example_rat",
+      "type": "THREAT_INDICATOR"
+    }
+  }
+ThreatReport:
+  {
+    "first five keys": [
+      "key",
+      "key_type",
+      "type",
+      "first_seen",
+      "last_seen"
+    ],
+    "row": {
+      "date": "2026-12-01T00:00:00+00:00",
+      "display_key": null,
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "https://blog.example.org/a",
+      "key_type": "url",
+      "last_seen": "2026-12-01T00:00:00+00:00",
+      "source": null,
+      "threat_key": "example_rat",
+      "type": "THREAT_REPORT",
+      "url": "https://blog.example.org/a"
+    }
+  }
+pivot types:
+  [
+    [
+      "SERVER",
+      "observed_on"
+    ],
+    [
+      "BODY_SHA1",
+      "ip"
+    ],
+    [
+      "CERT_DOMAIN",
+      "host"
+    ],
+    [
+      "ODD",
+      "unknown"
+    ]
+  ]
+
+# OSINT context rows are typed OSINT_CONTEXT; reputation rows stay REPUTATION
+types:
+  [
+    "REPUTATION",
+    "OSINT_CONTEXT"
+  ]

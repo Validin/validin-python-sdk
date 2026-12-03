@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import time as time_module
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
+from . import _clock as time_module
+from ._record import core_fields
 from .result_set import ResultSet
 
 if TYPE_CHECKING:
@@ -119,3 +120,12 @@ class ScanJob:
 
     def crawl_results(self) -> ResultSet:
         return self.client.get_scan_crawl_results(self.scan_id)
+
+    def to_dict(self) -> dict:
+        return {
+            **core_fields(self.scan_id, "scan_id", "SCAN"),
+            "scan_id": self.scan_id,
+            "status": self.status,
+            "done": self.done,
+            "succeeded": self.succeeded,
+        }

@@ -1,0 +1,101 @@
+[stdout]
+# delete a YARA rule
+
+# a match's "indexes" are its row ids, kept in to_dict()
+row_ids:
+  [
+    7,
+    8
+  ]
+to_dict row_ids:
+  [
+    7,
+    8
+  ]
+
+# delete_yara_matches takes matches, ints or numeric strings, de-duplicated; negatives are rejected
+deleted: 3
+negative row id: raised ValueError: row IDs must be positive integers; got -1
+
+# bulk jobs: list, rename (an empty name is a change), kill; edit with nothing to change raises
+job ids:
+  [
+    "0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9"
+  ]
+edit nothing: raised ValueError: Pass at least one of name, description
+
+# fetch_content validates the kind and the hash before sending
+kind pdf: raised ValueError: kind must be one of html, cert, favicon
+md5 for html: raised ValueError: html content is looked up by SHA-1 (40 hex characters); got 'd41d8cd98f00b204e9800998ecf8427e'
+
+# 403s that say the key was rejected, and every 401, raise AuthError (auth_failed);
+# other 403s (a project permission, a YARA refusal) are a plain forbidden error
+ping: raised AuthError:
+  {
+    "code": "auth_failed",
+    "message": "Unauthorized user",
+    "status": 403
+  }
+ping: raised AuthError:
+  {
+    "code": "auth_failed",
+    "message": "The token is invalid.",
+    "status": 403
+  }
+ping: raised AuthError:
+  {
+    "code": "auth_failed",
+    "message": "The token has expired.",
+    "status": 403
+  }
+ping: raised AuthError:
+  {
+    "code": "auth_failed",
+    "message": "A token must be passed.",
+    "status": 401
+  }
+ping: raised AuthError:
+  {
+    "code": "auth_failed",
+    "message": "anything",
+    "status": 401
+  }
+ping: raised ApiError:
+  {
+    "code": "forbidden",
+    "message": "Not authorized",
+    "status": 403
+  }
+ping: raised ApiError:
+  {
+    "code": "forbidden",
+    "message": "Unable to untrack YARA rule",
+    "status": 403
+  }
+[exit 0]
+
+== REQUESTS ==
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/delete -> 200
+  {}
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/matches/delete -> 200
+  {
+    "row_ids": [
+      7,
+      8,
+      9
+    ]
+  }
+GET /api/axon/bulk/jobs -> 200
+POST /api/axon/bulk/jobs/0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9/edit -> 200
+  {
+    "name": ""
+  }
+POST /api/axon/bulk/jobs/0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9/kill -> 200
+  {}
+GET /api/ping -> 403
+GET /api/ping -> 403
+GET /api/ping -> 403
+GET /api/ping -> 401
+GET /api/ping -> 401
+GET /api/ping -> 403
+GET /api/ping -> 403

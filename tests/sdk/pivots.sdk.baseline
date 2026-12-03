@@ -1,0 +1,238 @@
+[stdout]
+# a domain: reverse links, <CAT>-IP and <CAT>-HOST, become relation ip / host
+classes:
+  [
+    "PivotRecord"
+  ]
+rows:
+  [
+    {
+      "category": "ANCHORS_LINKS",
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2026-12-02T00:00:00+00:00",
+      "relation": "ip",
+      "type": "ANCHORS_LINKS-IP",
+      "value": "203.0.113.10",
+      "value_type": "ip"
+    },
+    {
+      "category": "ANCHORS_LINKS",
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2026-12-02T00:00:00+00:00",
+      "relation": "host",
+      "type": "ANCHORS_LINKS-HOST",
+      "value": "lure.example.net",
+      "value_type": "domain"
+    }
+  ]
+values:
+  [
+    "203.0.113.10",
+    "lure.example.net"
+  ]
+metadata:
+  {
+    "limited": false,
+    "query_key": "example.com",
+    "records_returned": 2
+  }
+
+# category names are normalized: case, HOST- prefix and -IP/-HOST/_DOC_ID suffixes
+normalized:
+  [
+    "JS_LINKS",
+    "JS_LINKS",
+    "BODY_SHA1",
+    "SERVER"
+  ]
+bad name: raised ValueError: Invalid pivot category 'no spaces allowed': use letters, digits and underscores, e.g. TITLE or BODY_SHA1
+JS_LINKS rows:
+  [
+    {
+      "category": "JS_LINKS",
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2026-12-02T00:00:00+00:00",
+      "relation": "ip",
+      "type": "JS_LINKS-IP",
+      "value": "203.0.113.11",
+      "value_type": "ip"
+    },
+    {
+      "category": "JS_LINKS",
+      "first_seen": "2026-12-01T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2026-12-02T00:00:00+00:00",
+      "relation": "host",
+      "type": "JS_LINKS-HOST",
+      "value": "cdn.example.org",
+      "value_type": "domain"
+    }
+  ]
+
+# an unknown category is sent as is: the API answers with nothing
+known for domain:
+  [
+    true,
+    false
+  ]
+known for ip / cidr (cidr uses ip):
+  [
+    true,
+    true,
+    false
+  ]
+unknown count: 0
+
+# an IP's own responses: HOST-<CAT> rows, relation observed_on; hash and raw values
+rows:
+  [
+    [
+      "SERVER",
+      "observed_on",
+      "string",
+      "nginx"
+    ],
+    [
+      "HEADER_HASH",
+      "observed_on",
+      "hash",
+      "f503f686e6dea6014952"
+    ],
+    [
+      "BODY_SHA1",
+      "observed_on",
+      "hash",
+      "0bba4fbafe843875ad097f9310788ee6a6fc577b"
+    ]
+  ]
+limited: true
+
+# an IP with a category uses pivots2; LOCATION_IP4 (hosts redirecting to the IP) is the one category IPs take
+rows:
+  [
+    [
+      "LOCATION_IP4",
+      "ip",
+      "203.0.113.8"
+    ]
+  ]
+
+# a CIDR: rows keyed by the IP inside the range; a category is refused before any request
+rows:
+  [
+    [
+      "203.0.113.1",
+      "SERVER"
+    ]
+  ]
+cidr + category: raised ValueError: pivot categories aren't available for CIDR lookups; query the IPs, or drop the category
+
+# IPv6 is passed through; the portal returns nothing for it today
+ipv6: 0
+
+# 40-hex strings are hashes; free text goes to string pivots in the query string
+hash:
+  [
+    [
+      "BODY_SHA1",
+      "ip",
+      "203.0.113.7"
+    ],
+    [
+      "BODY_SHA1",
+      "host",
+      "phish.example.net"
+    ]
+  ]
+string:
+  [
+    [
+      "SERVER",
+      "ip",
+      "203.0.113.9"
+    ],
+    [
+      "SERVER",
+      "host",
+      "www.example.org"
+    ]
+  ]
+
+# annotate=True asks for intel; it lands in key_intel
+key_intel:
+  {
+    "annotations": [
+      {
+        "category": "risk",
+        "description": null,
+        "help_text": "Observed on Maltrail.",
+        "key": "203.0.113.7",
+        "key_type": "ip",
+        "risk_cat": "malicious",
+        "score": 9,
+        "title": "Example Group (Malware)",
+        "value": "1",
+        "value_type": "RAW",
+        "weight": 5
+      }
+    ],
+    "informational": {
+      "structure": {
+        "fqdn": "203.0.113.7"
+      }
+    },
+    "reasons": [
+      "Example Group (Malware)"
+    ],
+    "score": null,
+    "verdict": null
+  }
+
+# a list runs in bulk; one failure is reported per indicator
+counts:
+  [
+    2
+  ]
+errors:
+  [
+    {
+      "code": "server_error",
+      "indicator": "missing.example",
+      "message": "boom",
+      "status": 500
+    }
+  ]
+
+# the known category list per indicator type
+types:
+  [
+    "domain",
+    "hash",
+    "ip",
+    "string"
+  ]
+record class exported: PivotRecord
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/domain/pivots/example.com -> 200
+GET /api/axon/domain/pivots/example.com/JS_LINKS -> 200
+GET /api/axon/domain/pivots/example.com/NOT_A_CATEGORY -> 200
+GET /api/axon/ip/pivots/203.0.113.7?lookback=7 -> 200
+GET /api/axon/ip/pivots2/203.0.113.7/LOCATION_IP4?first_seen=2026-11-01&last_seen=2026-12-01 -> 200
+GET /api/axon/ip/pivots/203.0.113.0/30 -> 200
+GET /api/axon/ip/pivots/2001:db8::1 -> 200
+GET /api/axon/hash/pivots/0bba4fbafe843875ad097f9310788ee6a6fc577b/BODY_SHA1 -> 200
+GET /api/axon/string/pivots2/SERVER?string=nginx -> 200
+GET /api/axon/ip/pivots/203.0.113.7?annotate=intel -> 200
+GET /api/axon/domain/pivots/example.com -> 200
+GET /api/axon/domain/pivots/missing.example -> 500
+GET /api/axon/domain/pivots/missing.example -> 500
+GET /api/axon/domain/pivots/missing.example -> 500

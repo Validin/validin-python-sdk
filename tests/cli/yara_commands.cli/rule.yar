@@ -1,0 +1,1 @@
+rule phish_kit { strings: $a = "login" condition: $a }

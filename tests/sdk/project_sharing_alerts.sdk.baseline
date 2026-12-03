@@ -1,0 +1,134 @@
+[stdout]
+# share builds one entry per user (email or id) and returns the newly shared count
+shared: 2
+
+# share validates the permission and the number of users (1-100) before sending
+permission owner: raised ValueError: permission must be drawn from edit, add-indicators, view; got owner
+no users: raised ValueError: Share with 1-100 users per call
+
+# unshare a user, leave the project, set a member's permission
+
+# members come from the project payload; without a members field (not enterprise) it raises
+members:
+  [
+    {
+      "edit": "view",
+      "user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f"
+    }
+  ]
+members without the field: raised ValueError: This endpoint doesn't list project members (sharing needs an enterprise account)
+
+# alert preferences: types are de-duplicated, a single string becomes a list; unknown sources are rejected
+set:
+  {
+    "dns": [
+      "A",
+      "NS"
+    ]
+  }
+unknown source: raised ValueError: Unknown alert source 'whois'; use one of dns, crawlr, rdap, osint, subdomains
+get (none set): null
+
+# stop_alerting groups indicators by stored type (dom, ip4, ip6)
+removed: 1
+
+# delete_project_alerts takes row ids or alert rows; bad ids are rejected before sending
+deleted: 2
+delete alerts [0]: raised ValueError: alert_rowid must be a positive integer; got 0
+delete alerts [True]: raised ValueError: alert_rowid must be a positive integer; got True
+delete alerts ['5']: raised ValueError: alert_rowid must be a positive integer; got '5'
+delete alerts []: raised ValueError: Pass 1-1000 alerts per call
+
+# resources: URLs are trimmed; an empty note is allowed; deletes are de-duplicated; only http(s) URLs
+deleted: 1
+ftp resource: raised ValueError: url must be an http or https URL of at most 2048 characters
+[exit 0]
+
+== REQUESTS ==
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/share -> 200
+  {
+    "message": "hi",
+    "notify": true,
+    "users": {
+      "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f": {
+        "alert": true,
+        "edit": "add-indicators"
+      },
+      "a@example.com": {
+        "alert": true,
+        "edit": "add-indicators"
+      }
+    }
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/unshare -> 200
+  {
+    "user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/unshare -> 200
+  {
+    "leave": true
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/permissions -> 200
+  {
+    "permissions": {
+      "edit": "view"
+    },
+    "user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f"
+  }
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/preferences -> 200
+  {
+    "alert_preferences": {
+      "dns": [
+        "A",
+        "NS"
+      ],
+      "osint": [
+        "new"
+      ]
+    }
+  }
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/preferences -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/alerts/remove -> 200
+  {
+    "alerts": {
+      "dom": [
+        "evil.example"
+      ],
+      "ip4": [
+        "203.0.113.7"
+      ],
+      "ip6": [
+        "2001:db8::1"
+      ]
+    }
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/delete -> 200
+  {
+    "alerts": [
+      {
+        "alert_rowid": 42
+      },
+      {
+        "alert_id": "x",
+        "alert_rowid": 43
+      }
+    ]
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources/add -> 200
+  {
+    "note": "note",
+    "url": "https://example.com/r"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources/add_note -> 200
+  {
+    "note": "",
+    "url": "https://example.com/r"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources/delete -> 200
+  {
+    "urls": [
+      "https://a.example"
+    ]
+  }

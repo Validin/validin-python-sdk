@@ -1,0 +1,14 @@
+[
+  {"request": "GET /api/axon/domain/dns/history/*",
+   "body": {
+     "query_key": "example.com",
+     "records": {
+       "A": [{"key": "example.com", "value": "93.184.215.14", "value_type": "ip4",
+              "first_seen": 1727740800, "last_seen": 1731456000}],
+       "NS": [{"key": "example.com", "value": "a.iana-servers.net", "value_type": "dom",
+               "first_seen": 1727740800, "last_seen": 1731456000}]
+     },
+     "limited": true
+   }},
+  {"request": "GET /api/axon/string/dns/history", "body": {"records": {}}}
+]

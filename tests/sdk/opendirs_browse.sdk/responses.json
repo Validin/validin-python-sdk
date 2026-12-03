@@ -1,0 +1,191 @@
+[
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd",
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "object_type": "crawl",
+   "record": {
+    "crawl_id": "0123456789abcd",
+    "url": "http://evil.example:8000/",
+    "host": "evil.example",
+    "ip": "203.0.113.7",
+    "port": 8000,
+    "num_dirs": 2,
+    "num_files": 14,
+    "started_at": "2026-11-01T12:00:00Z",
+    "root_id": "0123456789abcd0000"
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd0000",
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "object_type": "dir",
+   "record": {
+    "id": "0123456789abcd0000",
+    "crawl_id": "0123456789abcd",
+    "path": "/",
+    "num_files": 14
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd00a1",
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "object_type": "file",
+   "record": {
+    "file_id": "0123456789abcd00a1",
+    "crawl_id": "0123456789abcd",
+    "parent_id": "0123456789abcd0000",
+    "path": "/payload.exe",
+    "filename": "payload.exe",
+    "url": "http://evil.example:8000/payload.exe",
+    "size": 2048,
+    "captured_bytes": 2048,
+    "mime_type": "application/x-dosexec",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "fetched_at": "2026-11-01T12:01:00Z"
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd0000",
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "object_type": "dir",
+   "record": {
+    "id": "0123456789abcd0000",
+    "crawl_id": "0123456789abcd"
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd",
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "object_type": "crawl",
+   "record": {
+    "crawl_id": "0123456789abcd",
+    "url": "http://evil.example:8000/",
+    "host": "evil.example",
+    "ip": "203.0.113.7",
+    "port": 8000,
+    "num_dirs": 2,
+    "num_files": 14,
+    "started_at": "2026-11-01T12:00:00Z"
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd/entries",
+  "body": {
+   "status": "finished",
+   "path": "/",
+   "total": 1,
+   "records": {
+    "entries": [
+     {
+      "type": "dir",
+      "name": "tools",
+      "id": "0123456789abcd0000",
+      "fetched": true,
+      "item_count": 3
+     }
+    ]
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd0000/entries",
+  "query": {
+   "page": "0"
+  },
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "path": "/",
+   "total": 5,
+   "records": {
+    "entries": [
+     {
+      "type": "file",
+      "name": "f0",
+      "path": "/f0"
+     },
+     {
+      "type": "file",
+      "name": "f1",
+      "path": "/f1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd0000/entries",
+  "query": {
+   "page": "1"
+  },
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "path": "/",
+   "total": 5,
+   "records": {
+    "entries": [
+     {
+      "type": "file",
+      "name": "f2",
+      "path": "/f2"
+     },
+     {
+      "type": "file",
+      "name": "f3",
+      "path": "/f3"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd0000/entries",
+  "query": {
+   "page": "2"
+  },
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "path": "/",
+   "total": 5,
+   "records": {
+    "entries": [
+     {
+      "type": "file",
+      "name": "f4",
+      "path": "/f4"
+     }
+    ]
+   },
+   "limited": true
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/0123456789abcd0000/entries",
+  "times": 1,
+  "body": {
+   "status": "finished",
+   "path": "/",
+   "total": 0,
+   "records": {
+    "entries": []
+   }
+  }
+ }
+]

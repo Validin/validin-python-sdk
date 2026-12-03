@@ -1,0 +1,61 @@
+# live IP registration: network, netname, org, server (the RDAP host), start/end IP and handle
+$ validin registration 8.8.8.8 --live
+[stdout]
+{"command":"registration","query":{"indicators":["8.8.8.8"],"live":true},"count":1,"truncated":false,"results":[{"key":"8.8.8.8","key_type":"ip","type":"LIVE_RDAP","first_seen":"2026-12-02T00:00:00+00:00","last_seen":"2026-12-02T00:00:00+00:00","registration":{"domain":null,"registrar":null,"nameservers":[],"status":[],"registered":["2023-12-28T22:24:56+00:00"],"expires":[],"updated":[],"changed":[],"deleted":[],"transfer":[],"snapshot_date":"2026-12-02T00:00:00+00:00","protocol":"RDAP","source":"https://rdap.arin.net/registry/ip/8.8.8.0","server":"rdap.arin.net","network":["8.8.8.0/24"],"start_ip":"8.8.8.0","end_ip":"8.8.8.255","netname":"GOGL","handle":"NET-8-8-8-0-2","country":null,"org":"Google LLC"}}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/ip/registration/live/8.8.8.8?mode=rdap&normalize=true -> 200
+
+# live domain table: a SERVER column per RDAP source, and empty columns (NETWORK) hidden
+$ validin registration google.com --live -o table
+[stdout]
+KEY         TYPE       SERVER                REGISTRAR         NAMESERVERS     LAST_SEEN
+google.com  LIVE_RDAP  rdap.verisign.com     MarkMonitor Inc.  ns1.google.com  2026-12-02
+google.com  LIVE_RDAP  rdap.markmonitor.com  Markmonitor Inc.  ns1.google.com  2026-12-02
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/domain/registration/live/google.com?mode=rdap&normalize=true -> 200
+
+# live IP table: NETWORK shown; NAMESERVERS and EXPIRES hidden
+$ validin registration 8.8.8.8 --live -o table
+[stdout]
+KEY      TYPE       SERVER         REGISTERED  NETWORK     NETNAME  ORG         LAST_SEEN
+8.8.8.8  LIVE_RDAP  rdap.arin.net  2023-12-28  8.8.8.0/24  GOGL     Google LLC  2026-12-02
+[stderr]
+1 result
+[exit 0]
+[requests]
+GET /api/axon/ip/registration/live/8.8.8.8?mode=rdap&normalize=true -> 200
+
+# history: no mode in the query, dates are UTC midnight
+$ validin registration example.com
+[stdout]
+{"command":"registration","query":{"indicators":["example.com"],"limit":100},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"registration","first_seen":"2026-11-28T00:00:00+00:00","last_seen":"2026-11-28T00:00:00+00:00","registration":{"domain":{"value":"example.com","type":"domain"},"registrar":{"value":"IANA","type":"string"},"nameservers":[],"status":[],"registered":[],"expires":[],"updated":[],"changed":[],"deleted":[],"transfer":[],"snapshot_date":"2026-11-28T00:00:00+00:00","protocol":null,"source":null,"server":null,"network":[],"start_ip":null,"end_ip":null,"netname":null,"handle":null,"country":null,"org":null}}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/registration/history/example.com?limit=100 -> 200
+
+# --mode applies only to --live; --live sends mode=rdap
+$ validin registration example.com --mode whois
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--mode and --raw only apply with --live."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin registration example.com --live
+[stdout]
+{"command":"registration","query":{"indicators":["example.com"],"live":true},"count":2,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"LIVE_RDAP","first_seen":"2026-12-02T00:00:00+00:00","last_seen":"2026-12-02T00:00:00+00:00","registration":{"domain":null,"registrar":{"value":"MarkMonitor Inc.","type":"string"},"nameservers":[{"value":"ns1.google.com","type":"domain"}],"status":[],"registered":[],"expires":[],"updated":[],"changed":[],"deleted":[],"transfer":[],"snapshot_date":"2026-12-02T00:00:00+00:00","protocol":"RDAP","source":"https://rdap.verisign.com/com/v1/domain/google.com","server":"rdap.verisign.com","network":[],"start_ip":null,"end_ip":null,"netname":null,"handle":null,"country":null,"org":null}},{"key":"example.com","key_type":"domain","type":"LIVE_RDAP","first_seen":"2026-12-02T00:00:00+00:00","last_seen":"2026-12-02T00:00:00+00:00","registration":{"domain":null,"registrar":{"value":"Markmonitor Inc.","type":"string"},"nameservers":[{"value":"ns1.google.com","type":"domain"}],"status":[],"registered":[],"expires":[],"updated":[],"changed":[],"deleted":[],"transfer":[],"snapshot_date":"2026-12-02T00:00:00+00:00","protocol":"RDAP","source":"https://rdap.markmonitor.com/rdap/domain/GOOGLE.COM","server":"rdap.markmonitor.com","network":[],"start_ip":null,"end_ip":null,"netname":null,"handle":null,"country":null,"org":null}}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/registration/live/example.com?mode=rdap&normalize=true -> 200
+
+# a registrar name is a string search
+$ validin registration MarkMonitor
+[stdout]
+{"command":"registration","query":{"indicators":["MarkMonitor"],"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/string/registration/history2?limit=100&string=MarkMonitor -> 200

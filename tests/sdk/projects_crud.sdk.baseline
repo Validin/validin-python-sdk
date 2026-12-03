@@ -1,0 +1,88 @@
+[stdout]
+# list_projects flattens each project's details and permissions into a Project
+count: 1
+is a Project: true
+id, name, indicators_count:
+  [
+    "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "My Project",
+    3
+  ]
+created: "2025-01-01T00:00:00+00:00"
+
+# get_project: auto_alerts 'false' becomes False; tags become their names
+auto_alerts: false
+tags:
+  [
+    "confirmed"
+  ]
+project:
+  {
+    "author": "user@example.com",
+    "auto_alerts": false,
+    "created": "2025-01-01T00:00:00+00:00",
+    "description": "Phishing infrastructure",
+    "first_seen": null,
+    "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "indicators_count": 3,
+    "key": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "key_type": "project_id",
+    "last_modified": null,
+    "last_seen": null,
+    "name": "My Project",
+    "tags": [
+      "confirmed"
+    ],
+    "tlp": null,
+    "type": "PROJECT",
+    "visibility": "restricted",
+    "yara_rules_count": 1
+  }
+
+# a null project in the reply raises 'not found'
+missing project: raised ValueError: Project 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d was not found or is not visible to this key
+
+# create_project posts name and description and returns the new project
+id: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+
+# names that are empty, blank or 64 characters are refused before any request
+create_project(''): raised ValueError: name must be 1-63 characters
+create_project('   '): raised ValueError: name must be 1-63 characters
+create_project('xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'): raised ValueError: name must be 1-63 characters
+
+# edit_project sends only the fields given; tlp is upper-cased
+# tlp=None is sent as null, to clear it
+# with no field at all it refuses before any request
+edit_project with no fields: raised ValueError: Pass at least one of name, description, tlp, or auto_alerts
+
+# delete_project is a POST
+delete_project: null
+# an error status raises ApiError carrying the status
+delete_project 403: raised ApiError:
+  {
+    "code": "forbidden",
+    "message": "Not authorized",
+    "status": 403
+  }
+[exit 0]
+
+== REQUESTS ==
+GET /api/project/list -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -> 200
+POST /api/project/add -> 200
+  {
+    "description": "Phishing infrastructure",
+    "name": "My Project"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/edit -> 200
+  {
+    "auto_alerts": true,
+    "tlp": "AMBER"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/edit -> 200
+  {
+    "tlp": null
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/delete -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/delete -> 403

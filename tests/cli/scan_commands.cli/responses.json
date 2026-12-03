@@ -1,0 +1,10 @@
+[
+  {"request": "POST /api/axon/live/scan/start", "body": {"scan_id": "scan-0001", "status": "queued"}},
+  {"request": "GET /api/axon/live/scan/results/scan-0001/crawl",
+   "body": {"crawl_results": [{"host": "evil.example", "ip": "203.0.113.7", "port": 443, "title": "Login",
+                               "body_hash": "abababababababababababababababababababab"}]}},
+  {"request": "GET /api/axon/live/scan/results/scan-0001", "times": 1, "body": {"scan_id": "scan-0001", "status": "running"}},
+  {"request": "GET /api/axon/live/scan/results/scan-0001", "times": 2, "body": {"scan_id": "scan-0001", "status": "finished"}},
+  {"request": "GET /api/axon/live/scan/results/scan-0001", "body": {"scan_id": "scan-0001", "status": "queued"}},
+  {"request": "POST /api/project/*", "body": {"status": "success"}}
+]

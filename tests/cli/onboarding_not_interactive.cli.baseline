@@ -1,0 +1,13 @@
+# `validin setup` needs a terminal on stdin and stdout; piped, it exits 2 with a hint and makes no request
+$ validin setup
+[stderr]
+{"error":{"code":"not_interactive","status":null,"message":"`validin setup` is interactive and needs a terminal.","hint":"Set VALIDIN_API_KEY (and optionally VALIDIN_BASE_URL) instead."}}
+[exit 2]
+[requests]
+(none)
+
+# nothing was written under $HOME
+$ ls -A "$HOME"
+[exit 0]
+[requests]
+(none)

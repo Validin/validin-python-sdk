@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""submit_domains: de-duplication and normalization, invalid values kept out of the request,
+batches of 10,000, the API's accepted count, 403 "No Domains Submitted" as zero accepted,
+and other errors raised."""
+
+from harness import attempt, show
+import validin.client
+from validin import Client
+
+client = Client()
+
+print("# duplicates (case, trailing dot) are dropped; non-domains are reported, not sent")
+result = client.submit_domains(["new.example", "NEW.example.", "other.example", "third.example",
+                                "203.0.113.7", "not a domain", ""])
+show("result", result)
+
+print()
+print("# more than 10,000 distinct domains go in batches; accepted adds up")
+domains = [f"d{i}.example" for i in range(10_005)]
+result = client.submit_domains(domains)
+show("result", {k: v for k, v in result.items() if k != "invalid"})
+
+print()
+print("# the API found nothing it could scan: 403 No Domains Submitted is zero accepted")
+show("result", client.submit_domains("unscannable.invalidtld"))
+
+print()
+print("# nothing valid: no request is made")
+show("result", client.submit_domains(["not a domain", "203.0.113.7"]))
+
+print()
+print("# other errors are raised")
+attempt("auth", lambda: client.submit_domains("x.example"))
+show("batch size", validin.client.MAX_SUBMITTED_DOMAINS)

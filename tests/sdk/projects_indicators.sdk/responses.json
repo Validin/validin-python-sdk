@@ -1,0 +1,18 @@
+[
+  {"request": "GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators",
+   "body": {"status": "success", "indicators": [
+     {"key": "evil.example", "key_type": "dom", "time": 1735689600, "alert": true,
+      "note": "kit", "tags": [{"name": "suspected"}]},
+     {"key": "203.0.113.7", "key_type": "ip4", "time": 1735689600, "alert": false, "note": null, "tags": []}]}},
+
+  {"request": "GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/scans",
+   "body": {"status": "success", "scans": [{"scan_id": "s1"}]}},
+
+  {"request": "GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/dates",
+   "body": {"dates": [{"date": "20261114"}], "name": "My Project"}},
+  {"request": "GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/*",
+   "body": {"status": "success"}},
+
+  {"request": "POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/*",
+   "body": {"status": "success"}}
+]

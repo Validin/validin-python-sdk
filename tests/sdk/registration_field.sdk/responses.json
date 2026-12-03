@@ -1,0 +1,5 @@
+[
+  {"request": "GET /api/axon/string/registration/history2/REGISTRANT_EMAIL", "query": {"string": "admin@example.com"}, "body": {"query_opts": {"limit": 100, "type": "raw", "categories_include": ["REGISTRANT_EMAIL_DOC_ID"]}, "records_returned": 2, "query_key": "admin@example.com", "status": "finished", "records": {"registrant_email": [{"found": true, "date": "2026-12-02", "registrar": ["Example Registrar"], "key": "shop.example"}, {"found": true, "date": "2026-11-20", "registrar": ["Example Registrar"], "key": "login.example"}]}, "limited": false}},
+  {"request": "GET /api/axon/string/registration/history2/REGISTRANT_ORG", "query": {"string": "example.org"}, "body": {"query_opts": {"type": "raw"}, "records_returned": 1, "query_key": "example.org", "status": "finished", "records": {"registrant_org": [{"found": true, "date": "2026-12-01", "registrant_org": ["example.org"], "key": "parked.example"}]}, "limited": false}},
+  {"request": "GET /api/axon/string/registration/history2/NOT_A_FIELD", "body": {"query_opts": {}, "records_returned": 0, "status": "finished", "records": {}, "limited": false}}
+]

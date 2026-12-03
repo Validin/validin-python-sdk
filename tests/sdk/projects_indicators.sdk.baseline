@@ -1,0 +1,159 @@
+[stdout]
+# project_indicators parses keys, tags, alert and note
+is a ProjectIndicator: true
+first key is the domain indicator: true
+first tags, alert, note:
+  [
+    [
+      "suspected"
+    ],
+    true,
+    "kit"
+  ]
+second key type: ip
+keys_str:
+  [
+    "evil.example",
+    "203.0.113.7"
+  ]
+
+# add_to_project groups by key type (dom/ip4/ip6/raw), dropping duplicates
+add_to_project:
+  {
+    "status": "success"
+  }
+
+# a CIDR, or a tag outside the portal's list, is refused before any request
+add a CIDR: raised ValueError: Projects cannot hold CIDR ranges; add the individual IPs instead
+add with tag 'malicious': raised ValueError: tags must be drawn from ground truth, confirmed, unconfirmed, rejected, suspected, compromised; got malicious
+
+# remove_from_project sends the grouped types
+remove_from_project:
+  {
+    "status": "success"
+  }
+
+# tag and note actions send the key with its project type
+add_indicator_tags:
+  {
+    "status": "success"
+  }
+remove_indicator_tags:
+  {
+    "status": "success"
+  }
+set_indicator_note on a ProjectIndicator:
+  {
+    "status": "success"
+  }
+
+# scans: list, add and remove
+project_scans:
+  [
+    {
+      "scan_id": "s1"
+    }
+  ]
+add_scan_to_project:
+  {
+    "status": "success"
+  }
+remove_scan_from_project:
+  {
+    "status": "success"
+  }
+
+# alert days given as 2026-11-14, 20261114 or a date all request /alerts/20261114
+project_alerts('2026-11-14'):
+  {
+    "status": "success"
+  }
+project_alerts('20261114'):
+  {
+    "status": "success"
+  }
+project_alerts(datetime.date(2026, 11, 14)):
+  {
+    "status": "success"
+  }
+
+# alert dates, and the latest alerts
+project_alert_dates:
+  [
+    {
+      "date": "20261114"
+    }
+  ]
+latest_project_alerts:
+  {
+    "status": "success"
+  }
+[exit 0]
+
+== REQUESTS ==
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/add -> 200
+  {
+    "note": "from hunt",
+    "tags": [
+      "suspected"
+    ],
+    "types": {
+      "dom": [
+        "evil.example"
+      ],
+      "ip4": [
+        "203.0.113.7"
+      ],
+      "ip6": [
+        "2001:db8::1"
+      ],
+      "raw": [
+        "some text"
+      ]
+    }
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/delete -> 200
+  {
+    "types": {
+      "dom": [
+        "evil.example"
+      ]
+    }
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/tags/add -> 200
+  {
+    "key": "203.0.113.7",
+    "tags": [
+      "confirmed"
+    ],
+    "type": "ip4"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/tags/delete -> 200
+  {
+    "key": "evil.example",
+    "tags": [
+      "confirmed"
+    ],
+    "type": "dom"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/add_note -> 200
+  {
+    "key": "abc",
+    "note": "seen in kit",
+    "type": "hash"
+  }
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/scans -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/scans/add -> 200
+  {
+    "scan_id": "s1"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/scans/delete -> 200
+  {
+    "scan_id": "s1"
+  }
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/20261114 -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/20261114 -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/20261114 -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/dates -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/latest -> 200

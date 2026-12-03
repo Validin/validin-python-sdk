@@ -1,0 +1,118 @@
+# osint: the lists and feeds an indicator was on; -o list prints the sources
+$ validin osint example.com -o table
+[stdout]
+KEY          SOURCE              TAGS                                     FIRST_SEEN  LAST_SEEN   URL
+example.com  Example Block List  category/malicious, type/phishing        2020-08-11  2026-12-02  https://lists.example.org/block.txt
+example.com  Example Top Sites   category/informational, type/popularity  2020-08-11  2026-12-02
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/domain/osint/history/example.com?limit=100 -> 200
+
+$ validin osint example.com 203.0.113.7 -o list
+[stdout]
+Example Block List
+Example Top Sites
+Example Cloud Ranges
+[exit 0]
+[requests]
+GET /api/axon/domain/osint/history/example.com?limit=100 -> 200
+GET /api/axon/ip/osint/history/203.0.113.7?limit=100 -> 200
+
+$ validin osint example.com --wildcard --lookback 30 -o jsonl
+[stdout]
+{"key":"example.com","key_type":"domain","type":"OSINT","first_seen":"2020-08-11T00:00:00+00:00","last_seen":"2026-12-02T00:00:00+00:00","source":"Example Block List","url":"https://lists.example.org/block.txt","tags":["category/malicious","type/phishing"],"categories":["malicious"],"types":["phishing"]}
+{"key":"example.com","key_type":"domain","type":"OSINT","first_seen":"2020-08-11T00:00:00+00:00","last_seen":"2026-12-02T00:00:00+00:00","source":"Example Top Sites","url":null,"tags":["category/informational","type/popularity"],"categories":["informational"],"types":["popularity"]}
+[exit 0]
+[requests]
+GET /api/axon/domain/osint/history/example.com?limit=100&lookback=30&wildcard=True -> 200
+
+# a public suffix is refused by the API: an error row, exit 1
+$ validin osint co.uk -o table
+[stderr]
+0 results
+error: co.uk: Cannot enumerate etld co.uk [bad_request]
+[exit 1]
+[requests]
+GET /api/axon/domain/osint/history/co.uk?limit=100 -> 403
+
+# hashes aren't accepted
+$ validin osint 0bba4fbafe843875ad097f9310788ee6a6fc577b
+[stderr]
+{"error":{"code":"unsupported_indicator","status":null,"message":"0bba4fbafe843875ad097f9310788ee6a6fc577b: string indicators are not supported here (accepted: domain, ip, cidr)"}}
+[exit 2]
+[requests]
+(none)
+
+# context: annotations for many indicators in one request; duplicates dropped
+$ validin context example.com bad.example.net 203.0.113.7 EXAMPLE.com -o table
+[stdout]
+KEY              KEY_TYPE  REASONS
+example.com      domain
+bad.example.net  domain    Example Group (Malware)
+203.0.113.7      ip
+[stderr]
+3 results
+[exit 0]
+[requests]
+POST /api/axon/bulk/osint/context -> 200
+  {
+    "domains": [
+      "example.com",
+      "bad.example.net"
+    ],
+    "ipv4_addresses": [
+      "203.0.113.7"
+    ],
+    "ipv6_addresses": []
+  }
+
+$ validin context example.com bad.example.net -o list
+[stdout]
+example.com
+bad.example.net
+[exit 0]
+[requests]
+POST /api/axon/bulk/osint/context -> 200
+  {
+    "domains": [
+      "example.com",
+      "bad.example.net"
+    ],
+    "ipv4_addresses": [],
+    "ipv6_addresses": []
+  }
+
+$ validin context bad.example.net -o jsonl
+[stdout]
+{"key":"bad.example.net","key_type":"domain","type":"OSINT_CONTEXT","first_seen":null,"last_seen":null,"score":null,"verdict":null,"reasons":["Example Group (Malware)"],"informational":{},"annotations":[{"description":"Observed on Maltrail","key":null,"key_type":null,"value":null,"value_type":null,"category":"risk","risk_cat":null,"title":"Example Group (Malware)","score":9,"weight":5}]}
+[exit 0]
+[requests]
+POST /api/axon/bulk/osint/context -> 200
+  {
+    "domains": [
+      "bad.example.net"
+    ],
+    "ipv4_addresses": [],
+    "ipv6_addresses": []
+  }
+
+# a CIDR is refused by the CLI before the request (an error row, partial exit)
+$ validin context example.com 203.0.113.0/24 -o table
+[stdout]
+KEY          KEY_TYPE
+example.com  domain
+[stderr]
+1 result
+error: 203.0.113.0/24: cidr indicators are not supported here (accepted: domain, ip) [unsupported_indicator]
+[exit 5]
+[requests]
+POST /api/axon/bulk/osint/context -> 200
+  {
+    "domains": [
+      "example.com"
+    ],
+    "ipv4_addresses": [],
+    "ipv6_addresses": []
+  }

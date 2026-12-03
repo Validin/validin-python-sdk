@@ -1,0 +1,30 @@
+[
+  {"request": "GET /api/project/list",
+   "body": {"projects": {"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d": {"details": {
+     "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "name": "Campaign X", "tlp": "AMBER",
+     "indicators_count": 3, "yara_rules_count": 1, "create_time": 1735689600}}}}},
+  {"request": "POST /api/project/add",
+   "body": {"project_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "project": {
+     "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "name": "Campaign X", "tlp": "AMBER",
+     "indicators_count": 3, "yara_rules_count": 1, "create_time": 1735689600}}},
+  {"request": "GET /api/project/*/indicators",
+   "body": {"indicators": [
+     {"key": "evil.example", "key_type": "dom", "alert": true, "tags": [{"name": "confirmed"}]},
+     {"key": "203.0.113.7", "key_type": "ip4", "alert": false, "tags": [{"name": "suspected"}]}]}},
+  {"request": "POST /api/project/*/indicators/tags/add", "times": 1, "body": {"status": "success"}},
+  {"request": "POST /api/project/*/indicators/tags/add", "status": 404, "body": {"error": "Indicator not in project"}},
+  {"request": "GET /api/project/*/alerts/dates", "times": 1,
+   "body": {"dates": [{"date": "20261113"}, {"date": "20261101"}]}},
+  {"request": "GET /api/project/*/alerts/dates", "times": 1, "body": {"dates": [{"date": "20261113"}]}},
+  {"request": "GET /api/project/*/alerts/dates", "body": {"dates": []}},
+  {"request": "GET /api/project/*/alerts/20261113",
+   "body": {"date": "20261113", "results": [{"key": "evil.example", "type": "A", "value": "1.2.3.4"}]}},
+  {"request": "GET /api/project/*/alerts/20261101", "body": {"date": "20261101", "results": []}},
+  {"request": "GET /api/project/*",
+   "body": {"project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "name": "Campaign X", "tlp": "AMBER",
+     "indicators_count": 3, "yara_rules_count": 1, "create_time": 1735689600}}},
+  {"request": "POST /api/project/*/edit",
+   "body": {"project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "name": "Campaign X", "tlp": "AMBER",
+     "indicators_count": 3, "yara_rules_count": 1, "create_time": 1735689600}}},
+  {"request": "POST /api/project/*", "body": {"status": "success"}}
+]

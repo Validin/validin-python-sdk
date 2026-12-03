@@ -1,0 +1,22 @@
+# registration history: table row and list (the registrar)
+validin registration example.com -o table
+validin registration example.com -o list
+# the shape the history endpoint actually returns: flat snapshots with a "date", which becomes
+# first/last seen; duplicate expiry dates collapse to one
+validin registration flat.example -o table
+validin registration flat.example --json
+# a non-domain value searches registration strings
+validin registration admin@example.com
+# --field searches one registration field as text; keys are the matching domains, -o list prints them
+validin registration admin@example.com --field registrant_email -o table
+validin registration admin@example.com --field REGISTRANT_EMAIL -o list
+# an unknown field is sent; nothing comes back, with a note on stderr
+validin registration admin@example.com --field NOT_A_FIELD -o table
+# --live: the live endpoint; --mode whois and --raw (normalize=false); row type LIVE_WHOIS
+validin registration example.com --live --mode whois --raw
+# invalid combinations are usage errors and make no request
+validin registration 8.8.8.8
+validin registration "free text" --live
+validin registration example.com --live --lookback 5
+validin registration example.com --raw
+validin registration example.com --live --field REGISTRAR

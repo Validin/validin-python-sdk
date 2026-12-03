@@ -1,0 +1,30 @@
+[
+  {"request": "GET /api/project/list",
+   "body": {"status": "success",
+            "projects": {"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d": {
+              "details": {"name": "My Project", "create_time": 1735689600},
+              "permissions": {"edit": "author"}, "indicators_count": 3}}}},
+
+  {"request": "GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "times": 1,
+   "body": {"status": "success", "project_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+            "project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "name": "My Project",
+                        "description": "Phishing infrastructure", "author": "user@example.com",
+                        "create_time": 1735689600, "visibility": "restricted", "auto_alerts": "false",
+                        "indicators_count": 3, "yara_rules_count": 1,
+                        "tags": [{"name": "confirmed", "color": "3b6fff"}]}}},
+  {"request": "GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "times": 1,
+   "body": {"status": "success", "project_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "project": null}},
+
+  {"request": "POST /api/project/add",
+   "body": {"status": "success", "project_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+            "project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "name": "My Project",
+                        "description": "Phishing infrastructure"}}},
+
+  {"request": "POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/edit",
+   "body": {"status": "success", "project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "name": "My Project"}}},
+
+  {"request": "POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/delete", "times": 1,
+   "body": {"status": "success"}},
+  {"request": "POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/delete", "times": 1,
+   "status": 403, "body": {"error": "Not authorized"}}
+]

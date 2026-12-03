@@ -1,0 +1,11 @@
+[
+  {"request": "GET /api/axon/hash/content/html/sha1/*",
+   "body": {"hash": "fc742437c62fa1e248680e0035bafbc55923423b", "result": "PGh0bWw+aGk8L2h0bWw+", "text": "hi",
+            "resources": [{"type": "Script", "url": "/s.js", "domain": null}],
+            "indicators": [{"host": "cdn.example", "is_ip": false, "source": "script"}]}},
+  {"request": "GET /api/axon/hash/content/certificate/sha1/*",
+   "body": {"hash": "fc742437c62fa1e248680e0035bafbc55923423b", "pem": "-----BEGIN CERTIFICATE-----\nMII\n",
+            "human_readable": "Certificate:\n    Data:\n        Issuer: C = US, O = Let's Encrypt, CN = YR1\n        Validity\n            Not Before: Sep 30 23:44:46 2026 GMT\n            Not After : Dec 29 23:44:45 2026 GMT\n        Subject: CN = *.github.io\n"}},
+  {"request": "GET /api/axon/hash/content/favicon/md5/*",
+   "body": {"hash": "d41d8cd98f00b204e9800998ecf8427e", "result": "iVBORy4uLi4="}}
+]

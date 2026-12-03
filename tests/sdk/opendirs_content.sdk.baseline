@@ -1,0 +1,35 @@
+[stdout]
+# content by file id: the base64 result is decoded; filename, sha256 and truncated are kept
+data: b'MZ\x90\x00'
+size: 4
+filename, sha256, truncated:
+  [
+    "payload.exe",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    false
+  ]
+# save() writes the bytes and returns the path
+saved bytes: b'MZ\x90\x00'
+
+# a 40-character hash goes to the hash route; truncated is reported
+truncated: true
+
+# an OpenDirFile resolves to its file id
+from OpenDirFile: 4
+# an entry that was never fetched is refused before any request
+unfetched entry: raised ValueError: This entry was not fetched by the crawler, so it has no content
+
+# a 404 raises ApiError with the status
+missing content: raised ApiError:
+  {
+    "code": "not_found",
+    "message": "Not Found",
+    "status": 404
+  }
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/opendirs/file/0123456789abcd00a1/content -> 200
+GET /api/axon/opendirs/file/hash/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/content -> 200
+GET /api/axon/opendirs/file/0123456789abcd00a1/content -> 200
+GET /api/axon/opendirs/file/0123456789abcd00a1/content -> 404

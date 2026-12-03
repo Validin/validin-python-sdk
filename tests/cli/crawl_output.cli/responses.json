@@ -1,0 +1,13 @@
+[
+  {"request": "GET /api/axon/hash/*",
+   "body": {"records": {"BODY_SHA1_DOC_ID": [{"key": "fc742437c62fa1e248680e0035bafbc55923423b",
+     "first_seen": 1764547200, "last_seen": 1764547200,
+     "value": {"host": "a.example", "ip": "192.0.2.1", "port": 443, "type": 443,
+               "response_line": "HTTP/1.1 200 OK", "title": "T"}}]}}},
+  {"request": "GET /api/axon/domain/*", "times": 1,
+   "body": {"records": {"crawlr": [{"key": "fc742437c62fa1e248680e0035bafbc55923423b",
+     "first_seen": 1764547200, "last_seen": 1764547200,
+     "value": {"host": "a.example", "ip": "192.0.2.1", "port": 443, "type": 443,
+               "response_line": "HTTP/1.1 200 OK", "title": "T"}}]}}},
+  {"request": "GET /api/axon/domain/*", "body": {"records": {}}}
+]

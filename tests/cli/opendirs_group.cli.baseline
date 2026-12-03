@@ -1,0 +1,171 @@
+# a group without a subcommand prints its help (listing the subcommands) to stderr, exit 2
+$ validin opendirs
+[stderr]
+usage: validin opendirs [-h] SUBCOMMAND ...
+
+Open directories: search crawls, browse their listings, download captured files.
+
+positional arguments:
+  SUBCOMMAND
+    lookup    Open directories crawled on a domain, IP or CIDR, newest first.
+    url       Every capture of one exact http(s) URL (an index lookup; the URL is not fetched).
+    query     Search crawls with open_dir.* clauses, e.g. open_dir.file.ext = "exe" (waits up to 60s).
+    files     Captured files matching an MD5, SHA-1 or SHA-256, and where they were hosted.
+    ls        List a directory (a crawl id lists its starting directory); every page is fetched.
+    show      Metadata for one crawl, directory or file.
+    get       Download a captured file to disk (never to the terminal). Treat it as malware.
+
+options:
+  -h, --help  show this help message and exit
+[exit 2]
+[requests]
+(none)
+
+# lookup: --wildcard and --lookback are passed through; rows are OPENDIR_CRAWL, first seen = crawl start
+$ validin opendirs lookup evil.example --wildcard --lookback 30
+[stdout]
+{"command":"opendirs lookup","query":{"indicators":["evil.example"],"limit":100,"lookback":30,"wildcard":true},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"OPENDIR_CRAWL","first_seen":"2026-11-01T12:00:00+00:00","last_seen":"2026-11-01T12:05:00+00:00","crawl_id":"0123456789abcd","url":"http://evil.example:8000/","origin":null,"path":null,"scheme":null,"host":"evil.example","ip":"203.0.113.7","port":8000,"server":"SimpleHTTP","num_dirs":null,"num_files":14,"total_bytes":123456,"error":null,"started_at":"2026-11-01T12:00:00+00:00","ended_at":"2026-11-01T12:05:00+00:00"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/opendirs/evil.example?limit=100&lookback=30&wildcard=True -> 200
+
+# --wildcard needs domains; no request is made
+$ validin opendirs lookup 203.0.113.7 --wildcard
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--wildcard only applies to domains."}}
+[exit 2]
+[requests]
+(none)
+
+# url: captures of a URL; list prints their ids
+$ validin opendirs url http://evil.example:8000/payload.exe -o list
+[stdout]
+0123456789abcd00a1
+[exit 0]
+[requests]
+GET /api/axon/opendirs/url?url=http://evil.example:8000/payload.exe&limit=100 -> 200
+
+# query: --files asks for matched files; --limit is passed through
+$ validin opendirs query 'open_dir.file.ext = "exe"' --files --limit 5
+[stdout]
+{"command":"opendirs query","query":{"query":"open_dir.file.ext = \"exe\"","limit":5,"files":true},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"OPENDIR_CRAWL","first_seen":"2026-11-01T12:00:00+00:00","last_seen":"2026-11-01T12:05:00+00:00","crawl_id":"0123456789abcd","url":"http://evil.example:8000/","origin":null,"path":null,"scheme":null,"host":"evil.example","ip":"203.0.113.7","port":8000,"server":"SimpleHTTP","num_dirs":null,"num_files":14,"total_bytes":123456,"error":null,"started_at":"2026-11-01T12:00:00+00:00","ended_at":"2026-11-01T12:05:00+00:00","matched_files_total":1}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/opendirs/query?limit=5&query_string=open_dir.file.ext = "exe"&include_files=True -> 200
+
+# files: one request per hash; the second hash has no files, which is still success
+$ validin opendirs files aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+[stdout]
+{"command":"opendirs files","query":{"indicators":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]},"count":1,"truncated":false,"results":[{"key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","key_type":"hash","type":"OPENDIR_FILE","first_seen":"2026-11-01T12:01:00+00:00","last_seen":"2026-11-01T12:01:00+00:00","file_id":"0123456789abcd00a1","crawl_id":"0123456789abcd","parent_id":null,"path":"/payload.exe","filename":"payload.exe","url":"http://evil.example:8000/payload.exe","size":2048,"captured_bytes":null,"mime_type":null,"server_content_type":null,"md5":null,"sha1":null,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","last_modified":null,"fetched_at":"2026-11-01T12:01:00+00:00","error":null,"scheme":null,"host":"evil.example","ip":null,"port":8000}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/opendirs/file/hash/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> 200
+GET /api/axon/opendirs/file/hash/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -> 200
+
+# ls: -R, --sort and --order map to API params (one page of 1000); table columns
+$ validin opendirs ls 0123456789abcd -R --sort size --order desc -o table
+[stdout]
+TYPE  KEY     SIZE  ID
+dir   /tools        0123456789abcd0001
+file  /a.exe  10    0123456789abcd00a1
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/opendirs/0123456789abcd/entries?sort=size&order=desc&recursive=True&pagesize=1000&page=0 -> 200
+
+# show: a crawl id gives its OPENDIR_CRAWL record
+$ validin opendirs show 0123456789abcd
+[stdout]
+{"command":"opendirs show","query":{"id":"0123456789abcd"},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"OPENDIR_CRAWL","first_seen":"2026-11-01T12:00:00+00:00","last_seen":"2026-11-01T12:05:00+00:00","crawl_id":"0123456789abcd","url":"http://evil.example:8000/","origin":null,"path":null,"scheme":null,"host":"evil.example","ip":"203.0.113.7","port":8000,"server":"SimpleHTTP","num_dirs":null,"num_files":14,"total_bytes":123456,"error":null,"started_at":"2026-11-01T12:00:00+00:00","ended_at":"2026-11-01T12:05:00+00:00"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/opendirs/0123456789abcd -> 200
+
+# a malformed id is a usage error; no request is made
+$ validin opendirs show xyz
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Invalid open-directory id (expected 14 or 18 hex characters): 'xyz'"}}
+[exit 2]
+[requests]
+(none)
+
+# get into a directory saves as <sha256>.bin, never the remote filename (../../evil.exe)
+$ mkdir $HOME/dl
+[exit 0]
+[requests]
+(none)
+
+$ validin opendirs get 0123456789abcd00a1 -O $HOME/dl
+[stdout]
+{"command":"opendirs get","query":{"file":"0123456789abcd00a1","save":"<TMPDIR>/home/dl"},"count":1,"truncated":false,"results":[{"key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","key_type":"hash","type":"OPENDIR_CONTENT","first_seen":null,"last_seen":null,"file_id":"0123456789abcd00a1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","filename":"../../evil.exe","size":4,"truncated":false,"saved_to":"<TMPDIR>/home/dl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/opendirs/file/0123456789abcd00a1/content -> 200
+
+$ ls $HOME/dl && od -An -tx1 $HOME/dl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin
+[stdout]
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin
+ 4d 5a 90 00
+[exit 0]
+[requests]
+(none)
+
+# get refuses to overwrite an existing file (hint: --force), leaving it untouched
+$ printf keep > $HOME/sample.bin
+[exit 0]
+[requests]
+(none)
+
+$ validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/sample.bin
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"<TMPDIR>/home/sample.bin already exists.","hint":"Pass --force to overwrite."}}
+[exit 2]
+[requests]
+(none)
+
+$ cat $HOME/sample.bin
+[stdout]
+keep
+[exit 0]
+[requests]
+(none)
+
+# into a directory, a SHA-256 names the file before download: refused with no request
+$ validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/dl
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"<TMPDIR>/home/dl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin already exists.","hint":"Pass --force to overwrite."}}
+[exit 2]
+[requests]
+(none)
+
+# a file id into a directory has to download to learn the SHA-256, then refuses
+$ validin opendirs get 0123456789abcd00a1 -O $HOME/dl
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"<TMPDIR>/home/dl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin already exists.","hint":"Pass --force to overwrite."}}
+[exit 2]
+[requests]
+GET /api/axon/opendirs/file/0123456789abcd00a1/content -> 200
+
+# --force overwrites it
+$ validin opendirs get aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -O $HOME/sample.bin --force
+[stdout]
+{"command":"opendirs get","query":{"file":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","save":"<TMPDIR>/home/sample.bin","force":true},"count":1,"truncated":false,"results":[{"key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","key_type":"hash","type":"OPENDIR_CONTENT","first_seen":null,"last_seen":null,"file_id":"0123456789abcd00a1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","filename":"../../evil.exe","size":4,"truncated":false,"saved_to":"<TMPDIR>/home/sample.bin"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/opendirs/file/hash/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/content -> 200
+
+$ od -An -tx1 $HOME/sample.bin
+[stdout]
+ 4d 5a 90 00
+[exit 0]
+[requests]
+(none)
+
+# get needs a destination (-O): usage error, no request
+$ validin opendirs get 0123456789abcd00a1
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"the following arguments are required: -O/--save","hint":"Run `validin opendirs get --help`."}}
+[exit 2]
+[requests]
+(none)

@@ -1,0 +1,430 @@
+[stdout]
+# verify_credentials: one authenticated GET api/profile/usage; (ok, reason) for each outcome
+200         :
+  [
+    true,
+    "Connected."
+  ]
+401         :
+  [
+    false,
+    "API key was rejected by the server."
+  ]
+403         :
+  [
+    false,
+    "API key was rejected by the server."
+  ]
+404         :
+  [
+    false,
+    "Endpoint responded, but doesn't look like a Validin API."
+  ]
+429         :
+  [
+    false,
+    "Rate limited while verifying. Try again shortly."
+  ]
+500         :
+  [
+    false,
+    "API error 500."
+  ]
+200 non-JSON:
+  [
+    false,
+    "Endpoint returned a non-JSON response."
+  ]
+unreachable :
+  [
+    false,
+    "Could not connect to http://127.0.0.1:9."
+  ]
+
+# first run, Enter keeps the default endpoint: the verified key is saved, file 0600 in a 0700 dir
+# (the check is stubbed here, since the default endpoint is the real https://app.validin.com)
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: ''
+Verifying credentials against https://app.validin.com…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/default_endpoint/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "https://app.validin.com"
+  }
+verified with:
+  [
+    [
+      "secret-key-1234",
+      "https://app.validin.com"
+    ]
+  ]
+config file: .validin/config.json
+config file == returned config: true
+config file mode: 0o600
+config dir mode: 0o700
+
+# a typed endpoint is verified for real and saved
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/typed_endpoint/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+config file:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+
+# first run: an empty key is refused until one is entered
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden ''>
+! An API key is required. You can find it in your Validin account settings.
+API key: <hidden 'good-key-5678'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/key_required/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "good-key-5678",
+    "endpoint": "http://fake-validin/ok"
+  }
+
+# a rejected key can be re-entered (the second check succeeds)
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'bad-key-0000'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/flaky'
+Verifying credentials against http://fake-validin/flaky…
+✗ API key was rejected by the server.
+
+What next? ['Re-enter API key', 'Change endpoint', 'Save without verifying', 'Cancel']
+  selected: 'Re-enter API key'
+
+API key: <hidden 'good-key-5678'>
+Verifying credentials against http://fake-validin/flaky…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/reenter_key/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "good-key-5678",
+    "endpoint": "http://fake-validin/flaky"
+  }
+
+# the endpoint can be changed after a failed check
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/reject'
+Verifying credentials against http://fake-validin/reject…
+✗ API key was rejected by the server.
+
+What next? ['Re-enter API key', 'Change endpoint', 'Save without verifying', 'Cancel']
+  selected: 'Change endpoint'
+
+API endpoint [http://fake-validin/reject]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/change_endpoint/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+
+# cancel after a failed check saves nothing
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'bad-key-0000'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/reject'
+Verifying credentials against http://fake-validin/reject…
+✗ API key was rejected by the server.
+
+What next? ['Re-enter API key', 'Change endpoint', 'Save without verifying', 'Cancel']
+  selected: 'Cancel'
+
+Setup cancelled; nothing was saved.
+run_setup returned: null
+config exists: false
+files:
+  []
+
+# save without verifying keeps the custom (unreachable) endpoint
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'key-for-pilot'>
+API endpoint [https://app.validin.com]: 'http://127.0.0.1:9'
+Verifying credentials against http://127.0.0.1:9…
+✗ Could not connect to http://127.0.0.1:9.
+
+What next? ['Re-enter API key', 'Change endpoint', 'Save without verifying', 'Cancel']
+  selected: 'Save without verifying'
+
+✓ Saved to <TMPDIR>/home/save_anyway/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "key-for-pilot",
+    "endpoint": "http://127.0.0.1:9"
+  }
+config file:
+  {
+    "api_key": "key-for-pilot",
+    "endpoint": "http://127.0.0.1:9"
+  }
+
+# tab completion is offered for zsh; Enter, y and YES all install it, hooked into ~/.zshrc once
+## answer ''
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/zsh_yes_0/.validin/config.json
+
+Enable tab completion for zsh? [Y]: ''
+✓ Tab completion enabled. Open a new shell, or run: source <TMPDIR>/home/zsh_yes_0/.zshrc
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+script registers with compdef: true
+rc hook lines: 1
+rc sources the script: true
+files:
+  [
+    ".validin/",
+    ".validin/completion.zsh",
+    ".validin/config.json",
+    ".zshrc"
+  ]
+## answer 'y'
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/zsh_yes_1/.validin/config.json
+
+Enable tab completion for zsh? [Y]: 'y'
+✓ Tab completion enabled. Open a new shell, or run: source <TMPDIR>/home/zsh_yes_1/.zshrc
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+script registers with compdef: true
+rc hook lines: 1
+rc sources the script: true
+files:
+  [
+    ".validin/",
+    ".validin/completion.zsh",
+    ".validin/config.json",
+    ".zshrc"
+  ]
+## answer 'YES'
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/zsh_yes_2/.validin/config.json
+
+Enable tab completion for zsh? [Y]: 'YES'
+✓ Tab completion enabled. Open a new shell, or run: source <TMPDIR>/home/zsh_yes_2/.zshrc
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+script registers with compdef: true
+rc hook lines: 1
+rc sources the script: true
+files:
+  [
+    ".validin/",
+    ".validin/completion.zsh",
+    ".validin/config.json",
+    ".zshrc"
+  ]
+
+# answering n skips it: no rc file is written, and setup says how to enable it later
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/bash_no/.validin/config.json
+
+Enable tab completion for bash? [Y]: 'n'
+Skipped. Run `validin setup` again to enable it later.
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+.bashrc exists: false
+files:
+  [
+    ".validin/",
+    ".validin/config.json"
+  ]
+
+# already installed: a second setup refreshes the script without asking (no answer is scripted)
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/bash_refresh/.validin/config.json
+
+Enable tab completion for bash? [Y]: 'y'
+✓ Tab completion enabled. Open a new shell, or run: source <TMPDIR>/home/bash_refresh/.bashrc
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+## second run: Enter keeps the saved key and endpoint
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key […1234]: <hidden ''>
+API endpoint [http://fake-validin/ok]: ''
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/bash_refresh/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+script refreshed: true
+rc hook lines: 1
+
+# a failed completion install (here ~/.bashrc is a directory) is reported; the config is still saved
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/bash_install_fails/.validin/config.json
+
+Enable tab completion for bash? [Y]: 'y'
+! Couldn't set up tab completion: [Errno 21] Is a directory: '<TMPDIR>/home/bash_install_fails/.bashrc'
+Try again later with: validin setup
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+config exists: true
+
+# a shell other than bash/zsh/fish gets no offer (no answer is scripted for one)
+
+Welcome to Validin
+Let's connect your account. Press Enter to keep a value in brackets.
+
+API key: <hidden 'secret-key-1234'>
+API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
+Verifying credentials against http://fake-validin/ok…
+✓ Connected.
+✓ Saved to <TMPDIR>/home/tcsh/.validin/config.json
+run_setup returned:
+  {
+    "api_key": "secret-key-1234",
+    "endpoint": "http://fake-validin/ok"
+  }
+[exit 0]
+
+== REQUESTS ==
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+GET /reject/api/profile/usage -> 401
+  Authorization: Bearer kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+GET /forbid/api/profile/usage -> 403
+  Authorization: Bearer kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+GET /notvalidin/api/profile/usage -> 404
+  Authorization: Bearer kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+GET /busy/api/profile/usage -> 429
+  Authorization: Bearer kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+GET /broken/api/profile/usage -> 500
+  Authorization: Bearer kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+GET /html/api/profile/usage -> 200
+  Authorization: Bearer kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer good-key-5678
+GET /flaky/api/profile/usage -> 401
+  Authorization: Bearer bad-key-0000
+GET /flaky/api/profile/usage -> 200
+  Authorization: Bearer good-key-5678
+GET /reject/api/profile/usage -> 401
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /reject/api/profile/usage -> 401
+  Authorization: Bearer bad-key-0000
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234
+GET /ok/api/profile/usage -> 200
+  Authorization: Bearer secret-key-1234

@@ -1,0 +1,79 @@
+# start sends find and countries, links the scan to the project, and with --wait polls until finished
+$ validin scan start https://evil.example/login --country US -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --wait -o json
+[stdout]
+{"command":"scan start","query":{"url":"https://evil.example/login","country":["US"],"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","wait":true,"timeout":120.0},"count":1,"truncated":false,"results":[{"key":"scan-0001","key_type":"scan_id","type":"SCAN","first_seen":null,"last_seen":null,"scan_id":"scan-0001","status":"finished","done":true,"succeeded":true,"url":"https://evil.example/login","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/axon/live/scan/start -> 200
+  {
+    "countries": [
+      "US"
+    ],
+    "find": "https://evil.example/login"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/scans/add -> 200
+  {
+    "scan_id": "scan-0001"
+  }
+GET /api/axon/live/scan/results/scan-0001 -> 200
+GET /api/axon/live/scan/results/scan-0001 -> 200
+
+# -o list prints just the scan id
+$ validin scan start evil.example -o list
+[stdout]
+scan-0001
+[exit 0]
+[requests]
+POST /api/axon/live/scan/start -> 200
+  {
+    "find": "evil.example"
+  }
+
+# status -o list prints just the status
+$ validin scan status scan-0001 -o list
+[stdout]
+finished
+[exit 0]
+[requests]
+GET /api/axon/live/scan/results/scan-0001 -> 200
+
+# results come from the crawl endpoint, one row per host, tagged with the scan id
+$ validin scan results scan-0001
+[stdout]
+{"command":"scan results","query":{"scan_id":"scan-0001","timeout":120.0},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"SCAN_RESULT","first_seen":null,"last_seen":null,"response":{"host":{"value":"evil.example","type":"domain"},"ip":{"value":"203.0.113.7","type":"ip"},"scheme":null,"port":443,"time":null,"banner":null,"banner_b64":null,"title":"Login","meta":[],"length":null,"ext_links":null,"body_hash":"abababababababababababababababababababab","favicon_hash":null,"class_0_hash":null,"class_1_hash":null,"banner_0_hash":null,"header_hash":null,"date_info":null,"start_line":null,"response_line":null,"banner_full":[],"path":null,"request_headers":null,"body":null,"classes":[],"cert_issuer":null,"cert_domains":[],"location":null,"cert_fingerprint":null,"cert_fingerprint_sha256":null,"cert_chain_fingerprints":[],"cert_chain_serials":[],"cert_not_before":null,"cert_not_after":null,"cert_verification_status":null,"ja4x_fingerprint":null,"ja4x_chain_fingerprints":[],"jarm":null,"country":null},"scan_id":"scan-0001"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/live/scan/results/scan-0001/crawl -> 200
+
+# link and unlink (--remove) a scan to a project
+$ validin scan link scan-0001 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"scan link","query":{"scan_id":"scan-0001","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"scan-0001","key_type":"scan_id","type":"SCAN","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"linked"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/scans/add -> 200
+  {
+    "scan_id": "scan-0001"
+  }
+
+$ validin scan link scan-0001 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --remove
+[stdout]
+{"command":"scan link","query":{"scan_id":"scan-0001","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","remove":true},"count":1,"truncated":false,"results":[{"key":"scan-0001","key_type":"scan_id","type":"SCAN","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"unlinked"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/scans/delete -> 200
+  {
+    "scan_id": "scan-0001"
+  }
+
+# --wait with a scan that never finishes: timeout error on stderr naming the scan, exit 1, nothing on stdout
+$ validin scan results scan-0001 --wait --timeout 5
+[stderr]
+{"error":{"code":"timeout","status":null,"message":"Scan scan-0001 still running after 5s.","hint":"Check later with `validin scan status scan-0001`."}}
+[exit 1]
+[requests]
+GET /api/axon/live/scan/results/scan-0001 -> 200
+GET /api/axon/live/scan/results/scan-0001 -> 200
+GET /api/axon/live/scan/results/scan-0001 -> 200
+GET /api/axon/live/scan/results/scan-0001 -> 200
+GET /api/axon/live/scan/results/scan-0001 -> 200

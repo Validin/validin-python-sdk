@@ -1,0 +1,11 @@
+[
+  {"request": "GET /api/axon/domain/dns/extra/example.com", "body": {"records": {}}},
+  {"request": "GET /api/axon/ip/dns/hostname/8.8.8.8", "body": {"records": {}}},
+  {"request": "GET /api/axon/domain/reputation/quick/example.com",
+   "body": {"score": 80, "verdict": "malicious",
+            "annotations": [{"category": "phishing", "title": "Kit"}], "informational": {}}},
+  {"request": "GET /api/axon/domain/subdomains/example.com",
+   "body": {"records": {"subdomains": [{"value": "a.example.com"}, {"value": "b.example.com"}]}}},
+  {"request": "GET /api/lookalike/domain/acme.com",
+   "body": {"records": [{"key": "acrne.com", "keyword": "acme", "match": "acrne", "similarity": 1}]}}
+]

@@ -1,0 +1,79 @@
+# the script each shell gets: it calls `validin __complete --shell <shell>` and registers itself
+--- bash ---
+# validin bash completion
+_validin_complete() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    local IFS=$'\n'
+    COMPREPLY=($(validin __complete --shell bash -- "${COMP_WORDS[@]:1:COMP_CWORD-1}" "$cur" 2>/dev/null))
+}
+complete -o default -o bashdefault -F _validin_complete validin
+--- zsh ---
+#compdef validin
+# validin zsh completion
+_validin() {
+    local -a cands
+    cands=("${(@f)$(validin __complete --shell zsh -- "${(@)words[2,CURRENT-1]}" "${words[CURRENT]}" 2>/dev/null)}")
+    cands=(${cands:#})
+    if (( ${#cands} )); then
+        _describe -t validin 'validin' cands
+    else
+        _files
+    fi
+}
+if (( ! $+functions[compdef] )); then
+    autoload -Uz compinit && compinit
+fi
+compdef _validin validin
+--- fish ---
+# validin fish completion
+function __validin_complete
+    set -l tokens (commandline -opc)
+    validin __complete --shell fish -- $tokens[2..-1] (commandline -ct) 2>/dev/null
+end
+complete -c validin -f -a '(__validin_complete)'
+complete -c validin -n 'not count (__validin_complete) >/dev/null' -F
+
+# bash: installed twice into an rc file without a trailing newline;
+# existing contents are kept, the hook line is added once, the script is written verbatim
+alias ll='ls -l'
+[ -f "<HOME>/.validin/completion.bash" ] && . "<HOME>/.validin/completion.bash"  # validin tab completion
+hook lines: 1
+script is SCRIPTS['bash']: true
+script_path: <HOME>/.validin/completion.bash
+rc_path: <HOME>/.bashrc
+is_installed: true
+<HOME>/.validin mode: 0o700
+activation hint: Open a new shell, or run: source <HOME>/.bashrc
+
+# zsh honours $ZDOTDIR for the rc file; the script still goes to ~/.validin
+script_path: <HOME>/.validin/completion.zsh
+rc_path: <HOME>/zdot/.zshrc
+is_installed: true
+files:
+  [
+    "<HOME>/.validin/",
+    "<HOME>/zdot/",
+    "<HOME>/.validin/completion.zsh",
+    "<HOME>/zdot/.zshrc"
+  ]
+
+# fish autoloads from $XDG_CONFIG_HOME/fish/completions: no rc file is touched
+script_path: <HOME>/cfg/fish/completions/validin.fish
+rc_path: null
+script exists: true
+is_installed: true
+files:
+  [
+    "<HOME>/cfg/",
+    "<HOME>/cfg/fish/",
+    "<HOME>/cfg/fish/completions/",
+    "<HOME>/cfg/fish/completions/validin.fish"
+  ]
+activation hint: Open a new fish shell to use it.
+
+# $SHELL detection: bash, zsh and fish by basename; anything else (or unset) is None
+detect_shell({'SHELL': '/usr/bin/zsh'}): zsh
+detect_shell({'SHELL': '/bin/bash'}): bash
+detect_shell({'SHELL': '/usr/local/bin/fish'}): fish
+detect_shell({'SHELL': '/bin/tcsh'}): null
+detect_shell({}): null

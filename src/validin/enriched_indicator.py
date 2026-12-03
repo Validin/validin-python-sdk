@@ -5,8 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, List, Mapping, Optional
 
+from ._record import core_fields
 from .annotation_record import AnnotationRecord
 from .indicator import Indicator, IndicatorType
+
+# Annotations that describe how popular/shared an indicator is rather than
+# evidence about it (ranks, pivot counts). Everything else is a "reason".
+_CONTEXT_RISK_CATS = frozenset({"popularity", "val_popularity"})
 
 
 @dataclass(frozen=True)
@@ -18,6 +23,8 @@ class EnrichedIndicator(Indicator):
     annotations: tuple[AnnotationRecord, ...] = ()
     informational: Mapping[str, Any] = field(default_factory=dict)
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    # The row type in to_dict(): REPUTATION, or OSINT_CONTEXT from Client.osint_context.
+    record_type: str = field(default="REPUTATION", repr=False, compare=False)
 
     @classmethod
     def from_reputation_api(
@@ -72,6 +79,45 @@ class EnrichedIndicator(Indicator):
     def dedupe_key(self) -> tuple:
         return (self.value, self.type.value)
 
+    @property
+    def reasons(self) -> List[str]:
+        """Titles of the evidence behind the verdict: threat feeds, block and
+        ad-block list hits. Popularity ranks and pivot counts are left out."""
+        return list(dict.fromkeys(
+            ann.title for ann in self.annotations
+            if ann.title and (ann.risk_cat or "") not in _CONTEXT_RISK_CATS
+        ))
+
     def to_rows(self) -> List[dict]:
         """Flatten annotations into a list of dicts."""
         return [ann.to_dict() for ann in self.annotations]
+
+    def intel_dict(self) -> dict:
+        """The enrichment alone: score, verdict, informational and annotations."""
+        return {
+            "score": self.score,
+            "verdict": self.verdict,
+            "reasons": self.reasons,
+            "informational": dict(self.informational),
+            "annotations": [ann.to_dict() for ann in self.annotations],
+        }
+
+    def to_dict(self) -> dict:
+        """A reputation record in the shared record shape (key, key_type, type, ...)."""
+        return {
+            **core_fields(self, None, self.record_type),
+            **self.intel_dict(),
+        }
+
+
+def intel_fields(**indicators: Any) -> dict:
+    """``{"<name>_intel": {...}}`` for each enriched indicator given by name.
+
+    Records use this so ``--annotate`` output carries the enrichment beside
+    the plain values, e.g. ``intel_fields(key=self.key, value=self.value)``.
+    """
+    return {
+        f"{name}_intel": indicator.intel_dict()
+        for name, indicator in indicators.items()
+        if isinstance(indicator, EnrichedIndicator)
+    }

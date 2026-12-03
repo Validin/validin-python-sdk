@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""OSINT history (domain/IP routes, record shape, tags, the etld refusal) and bulk OSINT
+context (grouping, de-duplication, batching, unsupported types). Shapes from live answers."""
+
+from harness import attempt, show
+import validin.osint_api as osint_api
+from validin import Client, OsintRecord
+from validin.errors import ApiError
+
+client = Client()
+
+print("# a domain's OSINT history: source, url and tags; categories and types strip the tag prefix")
+results = client.osint_history("example.com", lookback=30, wildcard=True)
+record = results[0]
+show("class", type(record).__name__)
+show("fields", [record.source, record.url, list(record.tags), record.categories, record.types])
+show("rows", results.to_rows())
+
+print()
+print("# IPs use the ip route; a hash is refused")
+show("ip rows", [(str(r.key), r.source) for r in client.osint_history("203.0.113.7", limit=5)])
+attempt("hash", lambda: client.osint_history("0bba4fbafe843875ad097f9310788ee6a6fc577b"))
+
+print()
+print("# the API refuses a public suffix with 403; it is a bad_request, not an auth failure")
+try:
+    client.osint_history("co.uk")
+except ApiError as exc:
+    show("error", [type(exc).__name__, exc.code, exc.status_code, exc.message])
+
+print()
+print("# bulk context: domains and IPs grouped in one POST, duplicates dropped, input order kept")
+results = client.osint_context(["example.com", "bad.example.net", "203.0.113.7", "EXAMPLE.com",
+                                "203.0.113.0/24", "not a domain at all"])
+show("keys", results.keys_str)
+show("reasons", [r.reasons for r in results])
+show("score/verdict", [(r.score, r.verdict) for r in results])
+show("first annotation", results[0].to_dict()["annotations"][0])
+show("errors", results.errors)
+show("requests", results.metadata["requests"])
+
+print()
+print("# batches: with a batch size of 2, three indicators take two requests")
+osint_api.OSINT_CONTEXT_BATCH_SIZE = 2
+show("requests", client.osint_context(["example.com", "bad.example.net", "203.0.113.7"]).metadata["requests"])
+show("record class exported", OsintRecord.__name__)

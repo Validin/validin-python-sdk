@@ -1,0 +1,129 @@
+# list: every named threat; --category and --search filter here
+$ validin threat list -o table
+[stdout]
+KEY            CATEGORY    TOTAL_INDICATORS  REFERENCES_COUNT  ALIASES             LAST_UPDATED
+example_rat    malware     486               84                exrat, example-rat  2026-11-06T16:06:55+00:00
+example_group  malicious   56                7                                     2024-02-13T18:15:52+00:00
+onion_domains  suspicious  1                 9                                     2024-06-26T14:08:26+00:00
+[stderr]
+3 results
+[exit 0]
+[requests]
+GET /api/threat/names -> 200
+
+$ validin threat list --category malware,suspicious -o list
+[stdout]
+example_rat
+onion_domains
+[exit 0]
+[requests]
+GET /api/threat/names -> 200
+
+$ validin threat list --search EXRAT -o table
+[stdout]
+KEY          CATEGORY  TOTAL_INDICATORS  REFERENCES_COUNT  ALIASES             LAST_UPDATED
+example_rat  malware   486               84                exrat, example-rat  2026-11-06T16:06:55+00:00
+[stderr]
+1 result
+[exit 0]
+[requests]
+GET /api/threat/names -> 200
+
+$ validin threat list --category evil
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Unknown category: evil.","hint":"Categories: malicious, malware, suspicious."}}
+[exit 2]
+[requests]
+(none)
+
+# show: one summary; several keys report unknown ones as errors (exit 5)
+$ validin threat show Example_RAT -o table
+[stdout]
+KEY          NAME         CATEGORY  TOTAL_INDICATORS  REFERENCES_COUNT  ALIASES             MITRE_TTPS  LAST_UPDATED
+example_rat  Example RAT  malware   486               84                exrat, example-rat  T1071       2026-11-06T16:06:55+00:00
+[stderr]
+1 result
+[exit 0]
+[requests]
+GET /api/threat/group/example_rat/summary -> 200
+
+$ validin threat show example_rat --json
+[stdout]
+{"command":"threat show","query":{"threat_key":["example_rat"]},"count":1,"truncated":false,"results":[{"key":"example_rat","key_type":"threat_key","type":"THREAT_GROUP","first_seen":null,"last_seen":"2026-11-06T16:06:55+00:00","threat_key":"example_rat","name":"Example RAT","category":"malware","aliases":["exrat","example-rat"],"indicator_counts":{"dom":400,"ip4":80,"ip6":0,"raw":6},"total_indicators":486,"references_count":84,"description_references":["https://blog.example.org/example-rat"],"mitre_ttps":["T1071"],"activity_period":"day","activity":{"2026-11-05T00:00:00+00:00":5,"2026-11-06T00:00:00+00:00":3},"last_updated":"2026-11-06T16:06:55+00:00"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/threat/group/example_rat/summary -> 200
+
+$ validin threat show example_rat no_such_threat -o table
+[stdout]
+KEY          NAME         CATEGORY  TOTAL_INDICATORS  REFERENCES_COUNT  ALIASES             MITRE_TTPS  LAST_UPDATED
+example_rat  Example RAT  malware   486               84                exrat, example-rat  T1071       2026-11-06T16:06:55+00:00
+[stderr]
+1 result
+error: no_such_threat: Threat key not found [not_found]
+[exit 5]
+[requests]
+GET /api/threat/group/example_rat/summary -> 200
+GET /api/threat/group/no_such_threat/summary -> 403
+
+$ validin threat show no_such_threat -o table
+[stderr]
+error: Threat key not found [not_found]
+[exit 1]
+[requests]
+GET /api/threat/group/no_such_threat/summary -> 403
+
+# indicators and reports; '-' reads keys from stdin
+$ validin threat indicators example_rat -o table
+[stdout]
+THREAT_KEY   KEY                KEY_TYPE  DATE_ADDED
+example_rat  c2.example.net     domain    2019-03-15T15:09:45+00:00
+example_rat  203.0.113.50       ip        2019-03-15T15:09:45+00:00
+example_rat  not a typed value  string    2019-03-15T15:09:45+00:00
+[stderr]
+3 results
+[exit 0]
+[requests]
+GET /api/threat/group/example_rat/indicators -> 200
+
+$ echo example_rat | validin threat indicators - -o list
+[stdout]
+c2.example.net
+203.0.113.50
+not a typed value
+[exit 0]
+[requests]
+GET /api/threat/group/example_rat/indicators -> 200
+
+$ validin threat indicators example_rat no_such_threat -o table
+[stdout]
+THREAT_KEY   KEY                KEY_TYPE  DATE_ADDED
+example_rat  c2.example.net     domain    2019-03-15T15:09:45+00:00
+example_rat  203.0.113.50       ip        2019-03-15T15:09:45+00:00
+example_rat  not a typed value  string    2019-03-15T15:09:45+00:00
+[stderr]
+3 results
+error: no_such_threat: Threat key not found [not_found]
+[exit 5]
+[requests]
+GET /api/threat/group/example_rat/indicators -> 200
+GET /api/threat/group/no_such_threat/indicators -> 403
+
+$ validin threat reports example_rat -o table
+[stdout]
+THREAT_KEY   DATE                       SOURCE        DISPLAY_KEY  URL
+example_rat  2026-11-06T16:06:55+00:00  Example Blog  @example     https://blog.example.org/example-rat
+example_rat  2026-09-21T09:00:15+00:00  Example Feed  sample/1     https://feeds.example.org/sample/1
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/threat/group/example_rat/reports -> 200
+
+$ validin threat reports example_rat -o list
+[stdout]
+https://blog.example.org/example-rat
+https://feeds.example.org/sample/1
+[exit 0]
+[requests]
+GET /api/threat/group/example_rat/reports -> 200

@@ -5,54 +5,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Mapping, Optional
 from urllib.parse import urlsplit
 
-from .enriched_indicator import EnrichedIndicator
+from ._dates import parse_timestamp as _parse_timestamp
+from ._inputs import optional_str as _coerce_str, optional_int as _coerce_int
+from ._record import core_fields
+from .enriched_indicator import EnrichedIndicator, intel_fields
 from .indicator import Indicator, IndicatorType
-
-
-def _coerce_str(value: Any) -> Optional[str]:
-    if value in (None, ""):
-        return None
-    return str(value)
-
-
-def _coerce_int(value: Any) -> Optional[int]:
-    if value in (None, ""):
-        return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _parse_timestamp(value: Any) -> Optional[datetime]:
-    if value in (None, ""):
-        return None
-
-    if isinstance(value, datetime):
-        return value
-
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, tz=timezone.utc)
-
-    if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return None
-        if stripped.endswith("Z"):
-            stripped = stripped[:-1] + "+00:00"
-        try:
-            return datetime.fromisoformat(stripped)
-        except ValueError:
-            try:
-                return datetime.fromtimestamp(float(stripped), tz=timezone.utc)
-            except ValueError:
-                return None
-
-    return None
 
 
 def _extract_host_candidate(value: Any) -> str:
@@ -265,7 +226,6 @@ class HostResponse:
             "ip": self.ip.to_dict() if self.ip else None,
             "scheme": self.scheme,
             "port": self.port,
-            "type": self.type,
             "time": self.time.isoformat() if self.time else None,
             "banner": self.banner,
             "banner_b64": self.banner_b64,
@@ -308,7 +268,7 @@ class HostResponseRecord:
 
         key = None
         if key_value not in (None, ""):
-            key = Indicator(str(key_value), query_indicator_type)
+            key = Indicator.for_query_key(str(key_value), query_indicator_type)
 
         key_intel = payload.get("key_intel")
         if key is not None and isinstance(key_intel, Mapping) and key_intel:
@@ -320,7 +280,9 @@ class HostResponseRecord:
 
         return cls(
             key=key,
-            type=str(record_type),
+            # Hash pivots group rows by the matched index (BODY_SHA1_DOC_ID, ...);
+            # the _DOC_ID suffix is internal.
+            type=str(record_type).removesuffix("_DOC_ID"),
             value=value,
             first_seen=_parse_timestamp(payload.get("first_seen")),
             last_seen=_parse_timestamp(payload.get("last_seen")),
@@ -339,10 +301,7 @@ class HostResponseRecord:
 
     def to_dict(self) -> dict:
         return {
-            "key": self.key.value if self.key else None,
-            "key_type": self.key.type.value if self.key else None,
-            "type": self.type,
-            "first_seen": self.first_seen.isoformat() if self.first_seen else None,
-            "last_seen": self.last_seen.isoformat() if self.last_seen else None,
+            **core_fields(self.key, None, self.type, self.first_seen, self.last_seen),
             "response": self.value.to_dict() if self.value else None,
+            **intel_fields(key=self.key),
         }

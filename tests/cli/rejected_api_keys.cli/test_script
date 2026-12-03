@@ -1,0 +1,11 @@
+# 403s whose message says the key itself was rejected, and every 401, are auth_failed: exit 3 after one request
+validin ping
+validin ping
+validin ping
+validin ping
+validin ping
+# other 403s ("Not authorized" is a project permission; a YARA refusal) are forbidden: exit 1
+validin ping
+validin ping
+# a rejected key stops a multi-indicator query after the first request
+validin dns a.example b.example c.example

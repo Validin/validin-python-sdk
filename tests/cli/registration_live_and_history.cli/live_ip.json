@@ -1,0 +1,5 @@
+{"records": [{"ip": "8.8.8.8", "date": "2026-12-02", "start_ip": "8.8.8.0",
+              "end_ip": "8.8.8.255", "netname": "GOGL", "handle": "NET-8-8-8-0-2",
+              "cidr": ["8.8.8.0/24"], "registered": ["2023-12-28T22:24:56Z"],
+              "roles": {"contact": {"fn": "Google LLC"}, "abuse": {"org": ["Google Inc."]}},
+              "source": "https://rdap.arin.net/registry/ip/8.8.8.0"}]}

@@ -1,0 +1,69 @@
+# Piped output defaults to one compact JSON envelope
+$ validin dns example.com --limit 10
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"],"limit":10},"count":2,"truncated":true,"results":[{"key":"example.com","key_type":"domain","type":"A","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"93.184.215.14","value_type":"ip"},{"key":"example.com","key_type":"domain","type":"NS","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"a.iana-servers.net","value_type":"domain"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=10 -> 200
+
+# Each output format
+$ validin dns example.com -o table
+[stdout]
+KEY          TYPE  VALUE               FIRST_SEEN  LAST_SEEN
+example.com  A     93.184.215.14       2024-10-01  2024-11-13
+example.com  NS    a.iana-servers.net  2024-10-01  2024-11-13
+[stderr]
+2 results (truncated by the API limit; raise --limit or narrow the query)
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
+
+$ validin dns example.com -o jsonl
+[stdout]
+{"key":"example.com","key_type":"domain","type":"A","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"93.184.215.14","value_type":"ip"}
+{"key":"example.com","key_type":"domain","type":"NS","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"a.iana-servers.net","value_type":"domain"}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
+
+$ validin dns example.com -o csv
+[stdout]
+key,key_type,type,first_seen,last_seen,value,value_type
+example.com,domain,A,2024-10-01T00:00:00+00:00,2024-11-13T00:00:00+00:00,93.184.215.14,ip
+example.com,domain,NS,2024-10-01T00:00:00+00:00,2024-11-13T00:00:00+00:00,a.iana-servers.net,domain
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
+
+$ validin dns example.com -o list
+[stdout]
+93.184.215.14
+a.iana-servers.net
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
+
+$ validin dns example.com --json
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"],"limit":100},"count":2,"truncated":true,"results":[{"key":"example.com","key_type":"domain","type":"A","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"93.184.215.14","value_type":"ip"},{"key":"example.com","key_type":"domain","type":"NS","first_seen":"2024-10-01T00:00:00+00:00","last_seen":"2024-11-13T00:00:00+00:00","value":"a.iana-servers.net","value_type":"domain"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
+
+# Indicators from stdin: comments, blank lines and duplicates are dropped
+$ printf 'a.com\n# note\n\nb.com\na.com\n' | validin dns - -o list
+[stdout]
+93.184.215.14
+a.iana-servers.net
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/a.com?limit=100 -> 200
+GET /api/axon/domain/dns/history/b.com?limit=100 -> 200
+
+# --as forces a string search
+$ validin dns example.com --as string
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"],"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/string/dns/history?limit=100&string=example.com -> 200

@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Live registration lookups (RDAP/WHOIS): normalized and raw records, IP/CIDR routes, bulk,
+validation and the portal's "unavailable" error. Shapes from the portal's live_registration_test."""
+
+from harness import attempt, show
+from validin import Client, RegistrationRecord
+from validin.registration import Registration
+
+client = Client()
+
+print("# default: mode=rdap, normalize=true; a normalized doc becomes a LIVE_RDAP RegistrationRecord")
+results = client.live_registration("example.com")
+record = results[0]
+show("record classes", [type(record).__name__, type(record.value).__name__])
+show("is RegistrationRecord/Registration", isinstance(record, RegistrationRecord) and isinstance(record.value, Registration))
+show("type", record.type)
+show("registrar", record.registrar)
+show("nameservers", [ns.value for ns in record.value.nameservers])
+show("registered", record.value.registered)
+show("deleted", record.value.deleted)
+show("protocol", record.value.protocol)
+show("keys_str", results.keys_str)
+show("row", results.to_rows()[0])
+
+print()
+print("# normalize=False keeps the registry JSON; the fetch date is the snapshot date and first/last seen")
+record = client.live_registration("example.com", normalize=False)[0]
+show("is RegistrationRecord", isinstance(record, RegistrationRecord))
+show("type", record.type)
+show("raw rdap", record.raw["rdap"])
+show("domain", record.domain.value)
+show("snapshot_date", record.value.snapshot_date)
+show("first_seen", record.first_seen)
+show("last_seen", record.last_seen)
+
+print()
+print("# mode is case-insensitive: WHOIS is sent as whois and gives a LIVE_WHOIS record")
+record = client.live_registration("example.com", mode="WHOIS", normalize=False)[0]
+show("type", record.type)
+show("protocol", record.value.protocol)
+show("raw whois lines", record.raw["whois"].splitlines())
+
+print()
+print("# IPs and CIDRs go to the ip route; an IP registration has no domain, so domain is the key")
+for target in ("8.8.8.8", "8.8.8.0/24"):
+    record = client.live_registration(target, normalize=False)[0]
+    show(target, {"key_type": record.key.type, "key": record.key.value, "domain is key": record.domain == record.key})
+
+print()
+print("# bulk: one request per indicator, records aggregated")
+results = client.live_registration(["example.com", "8.8.8.8"])
+show("bulk", results.metadata["bulk"])
+show("records", len(results.aggregate()))
+
+print()
+print("# validation happens before any request: bad mode, free text")
+attempt("mode=dns", lambda: client.live_registration("example.com", mode="dns"))
+attempt("free text", lambda: client.live_registration("free text"))
+
+print()
+print("# the portal's 403 'unavailable' answer raises an ApiError")
+attempt("uncached.com", lambda: client.live_registration("uncached.com"))

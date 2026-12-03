@@ -1,0 +1,181 @@
+# alert-prefs --set SOURCE=TYPES (repeatable); one row per source comes back
+$ validin project alert-prefs 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --set dns=A,NS --set subdomains=new
+[stdout]
+{"command":"project alert-prefs","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","set":["dns=A,NS","subdomains=new"]},"count":2,"truncated":false,"results":[{"key":"dns","key_type":"alert_source","type":"ALERT_PREFERENCE","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","source":"dns","types":["A","NS"]},{"key":"subdomains","key_type":"alert_source","type":"ALERT_PREFERENCE","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","source":"subdomains","types":["new"]}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/preferences -> 200
+  {
+    "alert_preferences": {
+      "dns": [
+        "A",
+        "NS"
+      ],
+      "subdomains": [
+        "new"
+      ]
+    }
+  }
+
+# a --set without "=" is a usage error
+$ validin project alert-prefs 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --set dnsA
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--set 'dnsA' isn't SOURCE=TYPE[,TYPE...].","hint":"Sources: dns, crawlr, rdap, osint, subdomains. e.g. --set dns=A,NS"}}
+[exit 2]
+[requests]
+(none)
+
+# --clear sends empty preferences
+$ validin project alert-prefs 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --clear
+[stdout]
+{"command":"project alert-prefs","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","clear":true},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/preferences -> 200
+  {
+    "alert_preferences": {}
+  }
+
+# delete-alerts reads alert row ids from stdin; a non-numeric id is a usage error
+$ printf '42\n43\n' | validin project delete-alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -
+[stdout]
+{"command":"project delete-alerts","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","alert_rowid":["-"]},"count":1,"truncated":false,"results":[{"key":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","key_type":"project_id","type":"PROJECT_ALERTS","first_seen":null,"last_seen":null,"action":"deleted","requested":2,"deleted":2}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/delete -> 200
+  {
+    "alerts": [
+      {
+        "alert_rowid": 42
+      },
+      {
+        "alert_rowid": 43
+      }
+    ]
+  }
+
+$ validin project delete-alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d abc
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"alert row IDs must be positive integers; got 'abc'."}}
+[exit 2]
+[requests]
+(none)
+
+# unalert stops alerting on an indicator and reports how many were removed
+$ validin project unalert 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example
+[stdout]
+{"command":"project unalert","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","indicators":["evil.example"]},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"PROJECT_INDICATOR","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"alerting_off"}],"errors":[],"removed":1}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/alerts/remove -> 200
+  {
+    "alerts": {
+      "dom": [
+        "evil.example"
+      ]
+    }
+  }
+
+# share defaults to view permission without alerts
+$ validin project share 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a@example.com
+[stdout]
+{"command":"project share","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","user":["a@example.com"],"permission":"view"},"count":1,"truncated":false,"results":[{"key":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","key_type":"project_id","type":"PROJECT_SHARE","first_seen":null,"last_seen":null,"action":"shared","users":["a@example.com"],"permission":"view","alert":false,"notified":false,"newly_shared":1}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/share -> 200
+  {
+    "notify": false,
+    "users": {
+      "a@example.com": {
+        "alert": false,
+        "edit": "view"
+      }
+    }
+  }
+
+# unshare needs exactly one of --user / --leave
+$ validin project unshare 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Pass a USER to remove, or --leave to remove yourself."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin project unshare 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --user 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f --leave
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Pass a USER to remove, or --leave to remove yourself."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin project unshare 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --leave
+[stdout]
+{"command":"project unshare","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","leave":true},"count":1,"truncated":false,"results":[{"key":"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f","key_type":"user_id","type":"PROJECT_MEMBER","first_seen":null,"last_seen":null,"user_id":"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f","name":null,"edit":"view","alert":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"left"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/unshare -> 200
+  {
+    "leave": true
+  }
+
+# permission sets a member's edit level; members lists them
+$ validin project permission 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f view
+[stdout]
+{"command":"project permission","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","user":"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f","level":"view"},"count":1,"truncated":false,"results":[{"key":"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f","key_type":"user_id","type":"PROJECT_MEMBER","first_seen":null,"last_seen":null,"user_id":"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f","name":null,"edit":"view","alert":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"updated"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/permissions -> 200
+  {
+    "permissions": {
+      "edit": "view"
+    },
+    "user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f"
+  }
+
+$ validin project members 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"project members","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f","key_type":"user_id","type":"PROJECT_MEMBER","first_seen":null,"last_seen":null,"user_id":"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f","name":"Jane","edit":"view","alert":false}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -> 200
+
+# resource-delete checks which URLs exist first: missing ones are marked not_found
+$ validin project resource-delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d https://a.example https://b.example
+[stdout]
+{"command":"project resource-delete","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","url":["https://a.example","https://b.example"]},"count":2,"truncated":false,"results":[{"key":"https://a.example","key_type":"url","type":"PROJECT_RESOURCE","first_seen":null,"last_seen":null,"url":"https://a.example","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"deleted"},{"key":"https://b.example","key_type":"url","type":"PROJECT_RESOURCE","first_seen":null,"last_seen":null,"url":"https://b.example","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"not_found"}],"errors":[],"deleted":1}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources/delete -> 200
+  {
+    "urls": [
+      "https://a.example"
+    ]
+  }
+
+# when none of the URLs are in the project, no delete request is sent
+$ validin project resource-delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d https://c.example
+[stdout]
+{"command":"project resource-delete","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","url":["https://c.example"]},"count":1,"truncated":false,"results":[{"key":"https://c.example","key_type":"url","type":"PROJECT_RESOURCE","first_seen":null,"last_seen":null,"url":"https://c.example","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"not_found"}],"errors":[],"deleted":0}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources -> 200
+
+# resources list; time becomes an ISO date
+$ validin project resources 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"project resources","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"https://a.example","key_type":"url","type":"PROJECT_RESOURCE","first_seen":null,"last_seen":null,"url":"https://a.example","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","note":"n","added_by":"Jane","time":"2025-01-01T00:00:00+00:00"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources -> 200
+
+# a project permission 403 ("Not authorized") is forbidden, exit 1, not an auth failure
+$ validin project resource-add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d https://a.example
+[stderr]
+{"error":{"code":"forbidden","status":403,"message":"Not authorized"}}
+[exit 1]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/resources/add -> 403
+  {
+    "url": "https://a.example"
+  }

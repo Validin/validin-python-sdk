@@ -1,0 +1,8 @@
+# several domains, one request each; --wildcard; table columns
+validin certs example.com example.org --wildcard -o table
+# list prints certificate fingerprints
+validin certs example.com -o list
+# the table groups CT log entries of one certificate (ENTRIES counts them);
+# JSON keeps every entry and drops the always-null type/time fields
+validin certs grouped.example -o table
+validin certs grouped.example --json

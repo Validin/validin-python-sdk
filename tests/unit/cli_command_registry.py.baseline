@@ -1,0 +1,197 @@
+# every command is documented: summary, examples, columns and list field are all set
+dns                          list_field=value                                    missing=[]
+reputation                   list_field=key                                      missing=[]
+subdomains                   list_field=value                                    missing=[]
+lookalikes                   list_field=key                                      missing=[]
+crawl                        list_field=response.ip.value                        missing=[]
+certs                        list_field=certificate.fingerprint_sha256           missing=[]
+registration                 list_field=registration.registrar.value             missing=[]
+content                      list_field=('html', 'pem', 'data_b64')              missing=[]
+pivots                       list_field=value                                    missing=[]
+osint                        list_field=source                                   missing=[]
+context                      list_field=key                                      missing=[]
+threat list                  list_field=key                                      missing=[]
+threat show                  list_field=key                                      missing=[]
+threat indicators            list_field=key                                      missing=[]
+threat reports               list_field=url                                      missing=[]
+opendirs lookup              list_field=url                                      missing=[]
+opendirs url                 list_field=id                                       missing=[]
+opendirs query               list_field=url                                      missing=[]
+opendirs files               list_field=url                                      missing=[]
+opendirs ls                  list_field=id                                       missing=[]
+opendirs show                list_field=url                                      missing=[]
+opendirs get                 list_field=saved_to                                 missing=[]
+project list                 list_field=key                                      missing=[]
+project show                 list_field=key                                      missing=[]
+project create               list_field=key                                      missing=[]
+project edit                 list_field=key                                      missing=[]
+project delete               list_field=key                                      missing=[]
+project indicators           list_field=key                                      missing=[]
+project add                  list_field=key                                      missing=[]
+project remove               list_field=key                                      missing=[]
+project update               list_field=key                                      missing=[]
+project scans                list_field=key                                      missing=[]
+project alerts               list_field=key                                      missing=[]
+project alert-prefs          list_field=key                                      missing=[]
+project unalert              list_field=key                                      missing=[]
+project delete-alerts        list_field=key                                      missing=[]
+project members              list_field=key                                      missing=[]
+project share                list_field=key                                      missing=[]
+project unshare              list_field=key                                      missing=[]
+project permission           list_field=key                                      missing=[]
+project resources            list_field=key                                      missing=[]
+project resource-add         list_field=key                                      missing=[]
+project resource-note        list_field=key                                      missing=[]
+project resource-delete      list_field=key                                      missing=[]
+yara list                    list_field=key                                      missing=[]
+yara show                    list_field=source                                   missing=[]
+yara add                     list_field=key                                      missing=[]
+yara edit                    list_field=key                                      missing=[]
+yara delete                  list_field=key                                      missing=[]
+yara matches                 list_field=key                                      missing=[]
+yara delete-matches          list_field=key                                      missing=[]
+yara retrohunt               list_field=key                                      missing=[]
+yara cancel                  list_field=key                                      missing=[]
+yara track                   list_field=key                                      missing=[]
+yara untrack                 list_field=key                                      missing=[]
+scan start                   list_field=key                                      missing=[]
+scan status                  list_field=status                                   missing=[]
+scan results                 list_field=response.body_hash                       missing=[]
+scan link                    list_field=key                                      missing=[]
+bulk list                    list_field=key                                      missing=[]
+bulk status                  list_field=key                                      missing=[]
+bulk edit                    list_field=key                                      missing=[]
+bulk kill                    list_field=key                                      missing=[]
+submit                       list_field=domains                                  missing=[]
+ping                         list_field=status                                   missing=[]
+usage                        list_field=daily_remaining                          missing=[]
+version                      list_field=version                                  missing=[]
+commands                     list_field=name                                     missing=[]
+
+# `validin commands --json`
+exit: 0
+envelope keys:
+  [
+    "cli",
+    "command",
+    "count",
+    "errors",
+    "query",
+    "results",
+    "truncated"
+  ]
+names:
+  [
+    "dns",
+    "reputation",
+    "subdomains",
+    "lookalikes",
+    "crawl",
+    "certs",
+    "registration",
+    "content",
+    "pivots",
+    "osint",
+    "context",
+    "threat list",
+    "threat show",
+    "threat indicators",
+    "threat reports",
+    "opendirs lookup",
+    "opendirs url",
+    "opendirs query",
+    "opendirs files",
+    "opendirs ls",
+    "opendirs show",
+    "opendirs get",
+    "project list",
+    "project show",
+    "project create",
+    "project edit",
+    "project delete",
+    "project indicators",
+    "project add",
+    "project remove",
+    "project update",
+    "project scans",
+    "project alerts",
+    "project alert-prefs",
+    "project unalert",
+    "project delete-alerts",
+    "project members",
+    "project share",
+    "project unshare",
+    "project permission",
+    "project resources",
+    "project resource-add",
+    "project resource-note",
+    "project resource-delete",
+    "yara list",
+    "yara show",
+    "yara add",
+    "yara edit",
+    "yara delete",
+    "yara matches",
+    "yara delete-matches",
+    "yara retrohunt",
+    "yara cancel",
+    "yara track",
+    "yara untrack",
+    "scan start",
+    "scan status",
+    "scan results",
+    "scan link",
+    "bulk list",
+    "bulk status",
+    "bulk edit",
+    "bulk kill",
+    "submit",
+    "ping",
+    "usage",
+    "version",
+    "commands",
+    "setup"
+  ]
+# the registry, in order, then setup last
+names == all_commands() + ['setup']: true
+# the dns entry: accepted indicator types, its flags and the field -o list prints
+dns name: dns
+dns indicator types:
+  [
+    "domain",
+    "ip",
+    "cidr",
+    "string"
+  ]
+dns flags:
+  [
+    "--annotate",
+    "--exclude-nx",
+    "--extra",
+    "--first-seen",
+    "--last-seen",
+    "--limit",
+    "--lookback",
+    "--ptr",
+    "--types",
+    "--wildcard"
+  ]
+dns list_field: value
+# CLI-wide: documented exit codes and global options
+exit_codes:
+  {
+    "0": "success (including zero results)",
+    "1": "API or network error",
+    "2": "invalid arguments or input",
+    "3": "missing or rejected API key",
+    "4": "rate limited or quota exhausted",
+    "5": "some indicators failed; the rest returned results"
+  }
+global option flags:
+  [
+    "--api-key",
+    "--endpoint",
+    "--json",
+    "--output",
+    "-o"
+  ]

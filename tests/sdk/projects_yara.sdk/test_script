@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Project YARA rules: list, get, add, edit; retrohunts and tracking; match paging."""
+
+from harness import attempt, show
+from validin import Client, YaraRule
+
+PID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+RID = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"
+RULE_SOURCE = 'rule phish_kit {\n  strings:\n    $a = "login"\n  condition:\n    $a\n}'
+client = Client()
+
+print("# yara_rules returns YaraRule objects; latest_version is the highest version")
+rules = client.yara_rules(PID)
+show("is a YaraRule", isinstance(rules[0], YaraRule))
+show("latest_version", rules[0].latest_version)
+
+print()
+print("# get_yara_rule reads name and project from the newest version")
+rule = client.get_yara_rule(PID, RID)
+show("name, project_id, tracked, latest_version", [rule.name, rule.project_id, rule.tracked, rule.latest_version])
+
+print()
+print("# add_yara_rule posts the source and returns the rule id")
+show("add_yara_rule", client.add_yara_rule(PID, RULE_SOURCE))
+
+print()
+print("# edit_yara_rule first fetches the rule, then defaults version to the latest (2) and name from the source")
+show("edit_yara_rule", client.edit_yara_rule(PID, RID, RULE_SOURCE))
+
+print()
+print("# retrohunt, track, untrack and cancel")
+attempt("run_yara_retrohunt", lambda: client.run_yara_retrohunt(PID, RID, 1, lookback_hours=24, sources=["ip4"]))
+attempt("track_yara_rule (default sources)", lambda: client.track_yara_rule(PID, RID, 1))
+attempt("untrack_yara_rule", lambda: client.untrack_yara_rule(PID, RID))
+attempt("cancel_yara_retrohunt", lambda: client.cancel_yara_retrohunt(PID, RID, run_id="run-1"))
+
+print()
+print("# retrohunt arguments out of range are refused before any request")
+for kwargs in [{"lookback_hours": 0}, {"lookback_hours": 169}, {"notification": "page"}, {"sources": ["dns"]}]:
+    attempt(f"run_yara_retrohunt {kwargs}", lambda: client.run_yara_retrohunt(PID, RID, 1, **kwargs))
+
+print()
+print("# an explicit page sends 'pagesize' (not page_size)")
+show("matches", len(client.yara_matches(PID, RID, page=0, page_size=50)))
+
+print()
+print("# auto-paging sorts by match_time asc and stops when has_more is false, even after a full 1000-match page")
+show("matches", len(client.yara_matches(PID, RID)))
+
+print()
+print("# auto-paging follows has_more to the next page")
+show("matches", len(client.yara_matches(PID, RID)))

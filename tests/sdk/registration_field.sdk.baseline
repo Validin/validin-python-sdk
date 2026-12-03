@@ -1,0 +1,46 @@
+[stdout]
+# a field search: lower-case field names are upper-cased; keys are the matching domains
+keys:
+  [
+    [
+      "domain",
+      "shop.example"
+    ],
+    [
+      "domain",
+      "login.example"
+    ]
+  ]
+types:
+  [
+    "registrant_email",
+    "registrant_email"
+  ]
+query_key: admin@example.com
+
+# a value that looks like a domain is still searched as text
+keys:
+  [
+    "parked.example"
+  ]
+an explicit IP indicator: raised ValueError: registration_history with field searches text, not ip indicators
+
+# field names: format is checked; unknown names warn and are sent
+bad format: raised ValueError: Invalid registration field 'registrant email', e.g. REGISTRANT_EMAIL
+count: 0
+warnings:
+  [
+    "NOT_A_FIELD is not a known registration field; the API returns no records for unknown fields"
+  ]
+known fields:
+  [
+    89,
+    true,
+    true
+  ]
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/string/registration/history2/REGISTRANT_EMAIL?string=admin@example.com -> 200
+GET /api/axon/string/registration/history2/REGISTRANT_ORG?string=example.org -> 200
+GET /api/axon/string/registration/history2/NOT_A_FIELD?string=x -> 200

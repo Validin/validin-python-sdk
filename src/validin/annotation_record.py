@@ -20,6 +20,11 @@ class AnnotationRecord:
     risk_cat: Optional[str]
     title: Optional[str]
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    # Sent by the bulk context endpoint (absent from quick reputation):
+    # an explanation of the annotation and how much it weighs in a verdict.
+    help_text: Optional[str] = None
+    score: Optional[float] = None
+    weight: Optional[float] = None
 
     @classmethod
     def from_api(
@@ -51,6 +56,9 @@ class AnnotationRecord:
             risk_cat=str(payload.get("risk_cat")) if payload.get("risk_cat") is not None else None,
             title=str(payload.get("title")) if payload.get("title") is not None else None,
             raw=dict(payload),
+            help_text=str(payload["help_text"]) if payload.get("help_text") is not None else None,
+            score=payload.get("score") if isinstance(payload.get("score"), (int, float)) else None,
+            weight=payload.get("weight") if isinstance(payload.get("weight"), (int, float)) else None,
         )
 
     @property
@@ -70,6 +78,8 @@ class AnnotationRecord:
         )
 
     def to_dict(self) -> dict:
+        extra = {name: getattr(self, name) for name in ("help_text", "score", "weight")
+                 if getattr(self, name) is not None}
         return {
             "description": self.description,
             "key": self.key.value if self.key else None,
@@ -79,6 +89,7 @@ class AnnotationRecord:
             "category": self.category,
             "risk_cat": self.risk_cat,
             "title": self.title,
+            **extra,
         }
 
     @staticmethod

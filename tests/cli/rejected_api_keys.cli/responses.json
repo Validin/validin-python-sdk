@@ -1,0 +1,10 @@
+[
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "Unauthorized user"}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "The token is invalid."}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "The token has expired."}},
+  {"request": "GET /api/ping", "times": 1, "status": 401, "body": {"error": "A token must be passed."}},
+  {"request": "GET /api/ping", "times": 1, "status": 401, "body": {"error": "anything"}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "Not authorized"}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "Unable to untrack YARA rule"}},
+  {"request": "GET /api/axon/domain/dns/history/*", "status": 403, "body": {"error": "Unauthorized user"}}
+]

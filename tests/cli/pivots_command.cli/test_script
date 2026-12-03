@@ -1,0 +1,26 @@
+# a domain: reverse links as rows with category and relation; -o list prints the values
+validin pivots example.com -o table
+validin pivots example.com -o list
+# --category accepts any case and the HOST-/-IP forms; the request uses the bare name
+validin pivots example.com --category host-js_links -o table
+# an IP: its own responses (relation observed_on); --lookback is sent
+validin pivots 203.0.113.7 --lookback 7 -o table
+# an IP takes the LOCATION_IP4 category, hosts redirecting to it (pivots2 route)
+validin pivots 203.0.113.7 --category LOCATION_IP4 -o jsonl
+# hashes are recognized by length; strings need --as string
+validin pivots 0bba4fbafe843875ad097f9310788ee6a6fc577b --category BODY_SHA1 -o table
+validin pivots nginx --as string --category SERVER -o list
+# --annotate adds key_intel
+validin pivots 203.0.113.7 --annotate -o jsonl
+# an unknown category: sent anyway, nothing back, and a note on stderr (JSON when -o json)
+validin pivots example.com --category NOT_A_CATEGORY -o table
+validin pivots example.com --category NOT_A_CATEGORY --json
+validin pivots 203.0.113.7 --category BODY_SHA1 -o table
+# a failed request gets an error row, not the note
+validin pivots missing.example --category NOT_A_CATEGORY -o table
+# usage errors make no request: a CIDR with a category, a malformed category, lookback with dates
+validin pivots 203.0.113.0/30 --category SERVER
+validin pivots example.com --category "two words"
+validin pivots example.com --lookback 7 --first-seen 2026-11-01
+# one indicator failing is a partial result (exit 5)
+validin pivots example.com missing.example -o table

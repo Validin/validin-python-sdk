@@ -1,0 +1,66 @@
+# --limit defaults to 100 (sent and echoed in the query); 0 sends no limit; 20000 is the maximum
+$ validin dns example.com
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"],"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
+
+$ validin dns example.com --limit 0
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"]},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com -> 200
+
+$ validin dns example.com --limit 20000
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"],"limit":20000},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=20000 -> 200
+
+# out-of-range limits are usage errors (dns: 0-20000, lookalikes: up to 250); no request is made
+$ validin dns example.com --limit 20001 --json
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"argument --limit: must be 0-20000 (0 means no limit)","hint":"Run `validin dns --help`."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin dns example.com --limit -1 --json
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"argument --limit: must be 0-20000 (0 means no limit)","hint":"Run `validin dns --help`."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin lookalikes acme.com --limit 251 --json
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"argument --limit: must be 0-250 (0 means no limit)","hint":"Run `validin lookalikes --help`."}}
+[exit 2]
+[requests]
+(none)
+
+# registration --live rejects an explicit --limit, and sends none by default
+$ validin registration example.com --live --limit 5
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--limit, --lookback, --first-seen, --last-seen, --annotate and --wildcard apply to history, not --live."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin registration example.com --live
+[stdout]
+{"command":"registration","query":{"indicators":["example.com"],"live":true},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/registration/live/example.com?mode=rdap&normalize=true -> 200
+
+# --types is case-insensitive, trimmed and de-duplicated
+$ validin dns example.com --types "ns, a,NS"
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"],"types":"ns, a,NS","limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/history/example.com?limit=100&categories_include=NS,A -> 200

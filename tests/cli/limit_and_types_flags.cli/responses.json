@@ -1,0 +1,4 @@
+[
+  {"request": "GET /api/axon/domain/dns/history/*", "body": {"records": {}}},
+  {"request": "GET /api/axon/domain/registration/live/*", "body": {"records": []}}
+]

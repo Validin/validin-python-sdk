@@ -1,0 +1,6 @@
+[
+  {"request": "GET /api/axon/*/crawl/history/*",
+   "body": {"records": {"crawlr": [{
+     "key": "example.com", "first_seen": 1731456000, "last_seen": 1731456000,
+     "value": {"ip": "203.0.113.7", "port": 443, "title": "Home", "body_hash": "0123456789abcdef0123456789abcdef01234567"}}]}}}
+]

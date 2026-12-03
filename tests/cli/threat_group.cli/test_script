@@ -1,0 +1,16 @@
+# list: every named threat; --category and --search filter here
+validin threat list -o table
+validin threat list --category malware,suspicious -o list
+validin threat list --search EXRAT -o table
+validin threat list --category evil
+# show: one summary; several keys report unknown ones as errors (exit 5)
+validin threat show Example_RAT -o table
+validin threat show example_rat --json
+validin threat show example_rat no_such_threat -o table
+validin threat show no_such_threat -o table
+# indicators and reports; '-' reads keys from stdin
+validin threat indicators example_rat -o table
+echo example_rat | validin threat indicators - -o list
+validin threat indicators example_rat no_such_threat -o table
+validin threat reports example_rat -o table
+validin threat reports example_rat -o list

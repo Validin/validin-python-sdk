@@ -1,0 +1,65 @@
+[stdout]
+# domain lookup: wildcard, lookback and annotate=intel are sent; crawls are parsed
+is an OpenDirCrawl: true
+port, num_files:
+  [
+    8000,
+    14
+  ]
+started_at: "2026-11-01T12:00:00+00:00"
+key: evil.example
+values:
+  [
+    "http://evil.example:8000/"
+  ]
+
+# an IP and a CIDR go to the ip route; first_seen is sent
+open_directories('203.0.113.7'): 0
+open_directories('203.0.113.0/24'): 0
+
+# a crawl with no hostname is keyed by its IP
+key type: ip
+key is an ip: true
+
+# wildcard is refused for an IP, and free text is refused, before any request
+wildcard with an IP: raised ValueError: wildcard only applies to domain lookups
+free text: raised UnsupportedIndicatorError: open_directories supports domain, ip, or cidr indicators
+
+# a list of indicators is a bulk lookup; results aggregate across indicators
+bulk: true
+aggregate count: 1
+
+# URL lookup: url and limit are sent; captures are parsed; 'limited' is kept
+is an OpenDirCapture: true
+kind: file
+limited: true
+# a URL without http(s):// is refused before any request
+no scheme: raised ValueError: url must be an absolute http:// or https:// URL
+
+# query with include_files: matched files are parsed; timed_out lands in metadata
+matched_files_total: 1
+matched file is an OpenDirFile: true
+timed_out: true
+# a limit over 20,000 is refused before any request
+limit 20001: raised ValueError: limit must be between 1 and 20000
+
+# files by hash: the hash is lower-cased in the path; host and port are parsed; key is the hash
+host, port:
+  [
+    "evil.example",
+    8000
+  ]
+key is the sha256: true
+# something that is not a hash is refused before any request
+not-a-hash: raised ValueError: Invalid hash (expected MD5, SHA-1, or SHA-256): 'not-a-hash'
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/domain/opendirs/evil.example?lookback=30&wildcard=True&annotate=intel -> 200
+GET /api/axon/ip/opendirs/203.0.113.7?first_seen=2026-10-01 -> 200
+GET /api/axon/ip/opendirs/203.0.113.0/24?first_seen=2026-10-01 -> 200
+GET /api/axon/domain/opendirs/evil.example -> 200
+GET /api/axon/ip/opendirs/203.0.113.7 -> 200
+GET /api/axon/opendirs/url?url=http://evil.example:8000/payload.exe&limit=10 -> 200
+GET /api/axon/opendirs/query?limit=100&query_string=open_dir.file.ext = "exe"&include_files=True -> 200
+GET /api/axon/opendirs/file/hash/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?limit=5 -> 200

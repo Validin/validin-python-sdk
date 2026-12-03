@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Pivots: routes per indicator type and category, the record shape (category, relation,
+typed value), category normalization, time-window params, annotate, bulk and errors.
+Response shapes trimmed from live portal answers."""
+
+from harness import attempt, show
+from validin import Client, Indicator, IndicatorType, PIVOT_CATEGORIES, PivotRecord
+from validin.pivots_api import is_known_pivot_category, normalize_pivot_category
+
+client = Client()
+
+print("# a domain: reverse links, <CAT>-IP and <CAT>-HOST, become relation ip / host")
+results = client.pivots("example.com")
+show("classes", sorted({type(r).__name__ for r in results}))
+show("rows", results.to_rows())
+show("values", [str(v) for v in results.values])
+show("metadata", {k: results.metadata[k] for k in ("query_key", "records_returned", "limited")})
+
+print()
+print("# category names are normalized: case, HOST- prefix and -IP/-HOST/_DOC_ID suffixes")
+show("normalized", [normalize_pivot_category(c) for c in ("js_links", "HOST-JS_LINKS", "BODY_SHA1-IP", "SERVER_DOC_ID")])
+attempt("bad name", lambda: normalize_pivot_category("no spaces allowed"))
+show("JS_LINKS rows", client.pivots("example.com", category="host-js_links").to_rows())
+
+print()
+print("# an unknown category is sent as is: the API answers with nothing")
+show("known for domain", [is_known_pivot_category("JS_LINKS", "domain"), is_known_pivot_category("NOT_A_CATEGORY", "domain")])
+show("known for ip / cidr (cidr uses ip)", [is_known_pivot_category("LOCATION_IP4", "ip"), is_known_pivot_category("LOCATION_IP4", "cidr"), is_known_pivot_category("BODY_SHA1", "ip")])
+show("unknown count", len(client.pivots("example.com", category="NOT_A_CATEGORY")))
+
+print()
+print("# an IP's own responses: HOST-<CAT> rows, relation observed_on; hash and raw values")
+results = client.pivots("203.0.113.7", lookback=7)
+show("rows", [(r.category, r.relation, r.value.type.value, r.value.value) for r in results])
+show("limited", results.limited)
+
+print()
+print("# an IP with a category uses pivots2; LOCATION_IP4 (hosts redirecting to the IP) is the one category IPs take")
+show("rows", [(r.category, r.relation, str(r.value)) for r in client.pivots("203.0.113.7", category="LOCATION_IP4",
+                                                                            first_seen="2026-11-01", last_seen="2026-12-01")])
+
+print()
+print("# a CIDR: rows keyed by the IP inside the range; a category is refused before any request")
+show("rows", [(str(r.key), r.category) for r in client.pivots("203.0.113.0/30")])
+attempt("cidr + category", lambda: client.pivots("203.0.113.0/30", category="SERVER"))
+
+print()
+print("# IPv6 is passed through; the portal returns nothing for it today")
+show("ipv6", len(client.pivots("2001:db8::1")))
+
+print()
+print("# 40-hex strings are hashes; free text goes to string pivots in the query string")
+show("hash", [(r.category, r.relation, str(r.value)) for r in client.pivots("0bba4fbafe843875ad097f9310788ee6a6fc577b", category="BODY_SHA1")])
+show("string", [(r.category, r.relation, str(r.value)) for r in client.pivots(Indicator("nginx", IndicatorType.STRING), category="SERVER")])
+
+print()
+print("# annotate=True asks for intel; it lands in key_intel")
+row = client.pivots("203.0.113.7", annotate=True).to_rows()[0]
+show("key_intel", row.get("key_intel"))
+
+print()
+print("# a list runs in bulk; one failure is reported per indicator")
+results = client.pivots(["example.com", "missing.example"])
+show("counts", [len(r) for r in results])
+show("errors", results.errors)
+
+print()
+print("# the known category list per indicator type")
+show("types", sorted(PIVOT_CATEGORIES))
+show("record class exported", PivotRecord.__name__)

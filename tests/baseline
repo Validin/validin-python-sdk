@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Baseline: run test scripts whose output is deterministic and compare it to a saved copy.
+
+A Python port of the `baseline` harness in new-data-portal (originally by Kenneth Kinion,
+MIT License), with the same flags, file layout and report format.
+
+    tests/baseline                       every fixture under tests/unit, tests/sdk, tests/cli
+    tests/baseline tests/cli             every fixture in one group
+    tests/baseline tests/cli/dns.cli     one fixture
+    tests/baseline -b tests/cli/dns.cli  create or update its baseline (read the output first)
+
+A fixture is `<name>` beside `<name>.baseline`. Executable files run directly; other files
+and directories run through the runner `.baseline-config.json` maps their suffix to. A test
+passes when it writes nothing to stderr and its stdout equals the baseline byte for byte.
+A directory given on the command line that is not itself a fixture is expanded into the
+fixtures it contains.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+TESTS_ROOT = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(TESTS_ROOT)
+CONFIG_FILE = os.path.join(TESTS_ROOT, ".baseline-config.json")
+DEFAULT_GROUPS = ("unit", "sdk", "cli")
+
+
+def load_config():
+    if not os.path.exists(CONFIG_FILE):
+        return {"exe_map": {}, "env": {}}
+    with open(CONFIG_FILE) as f:
+        config = json.load(f)
+    config.setdefault("exe_map", {})
+    config.setdefault("env", {})
+    return config
+
+
+def runner_for(path, config):
+    """The runner mapped to the path's suffix (the last match wins, as in the Ruby harness)."""
+    name = os.path.basename(path.rstrip("/"))
+    match = None
+    for suffix, runner in config["exe_map"].items():
+        if name.endswith(suffix.rstrip("/")):
+            match = runner
+    return match
+
+
+def is_fixture(path, config):
+    if path.endswith(".baseline"):
+        return False
+    if runner_for(path, config):
+        return True
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def expand(paths, config):
+    """Fixtures named directly, plus the fixtures inside any plain directory given."""
+    fixtures, skipped = [], []
+    for path in paths:
+        path = os.path.normpath(path)
+        if is_fixture(path, config):
+            fixtures.append(path)
+        elif os.path.isdir(path):
+            inner, inner_skipped = expand(
+                [os.path.join(path, n) for n in sorted(os.listdir(path))
+                 if not n.startswith((".", "__")) and not n.endswith(".baseline")],
+                config,
+            )
+            fixtures.extend(inner)
+            skipped.extend(inner_skipped)
+        elif os.path.exists(path):
+            skipped.append(path)
+    return sorted(set(fixtures)), skipped
+
+
+def log_result(path, result):
+    tag = f"[ {result} ]"
+    print(f"{path.ljust(79 - len(tag))} {tag}", flush=True)
+
+
+def diff(baseline_path, output, full):
+    with tempfile.NamedTemporaryFile("wb", suffix=".out", delete=False) as f:
+        f.write(output)
+        out_path = f.name
+    try:
+        args = ["diff"]
+        if full:
+            args += ["--new-line-format=+%L", "--old-line-format=-%L", "--unchanged-line-format= %L"]
+        return subprocess.run(args + [baseline_path, out_path], capture_output=True).stdout.decode(
+            "utf-8", "replace")
+    finally:
+        os.unlink(out_path)
+
+
+def run_one(path, config, options):
+    runner = runner_for(path, config)
+    cmd = [os.path.join(TESTS_ROOT, runner), path] if runner else [os.path.abspath(path)]
+    env = dict(os.environ)
+    for key, value in config["env"].items():
+        value = value.replace("<REPO_ROOT>", REPO_ROOT).replace("<TESTS_ROOT>", TESTS_ROOT)
+        env[key] = value + (os.pathsep + env[key] if key == "PYTHONPATH" and env.get(key) else "")
+    baseline_path = path.rstrip("/") + ".baseline"
+    baseline = open(baseline_path, "rb").read() if os.path.exists(baseline_path) else None
+
+    if not options.silent:
+        print(f"{path.ljust(68)} ", end="", flush=True)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, env=env, timeout=options.timeout)
+        stdout, stderr = proc.stdout, proc.stderr
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout or b""
+        stderr = (exc.stderr or b"") + f"\nTimed out after {options.timeout} s\n".encode()
+
+    result = {"file": path}
+    if not stderr and stdout == baseline:
+        result["status"] = "passed"
+    elif not stderr and options.update:
+        with open(baseline_path, "wb") as f:
+            f.write(stdout)
+        result["status"] = "updated"
+    else:
+        result["status"] = "failed"
+        if baseline is not None:
+            result["diff"] = diff(baseline_path, stdout, options.full_diff)
+
+    if not options.silent:
+        print(f"[ {result['status'].upper()} ]".rjust(11), flush=True)
+        if not options.quiet:
+            if result.get("diff") and not options.update:
+                print(result["diff"], end="")
+            if stderr:
+                print("======== STDERR ========")
+                print(stderr.decode("utf-8", "replace"), end="" if stderr.endswith(b"\n") else "\n")
+        sys.stdout.flush()
+    return result
+
+
+def run_tests(paths, config, options):
+    fixtures, skipped = expand(paths, config)
+    results = []
+    for path in skipped:
+        if not options.silent:
+            log_result(path, "NOT EXECUTABLE")
+        results.append({"file": path, "status": "skipped"})
+    if not options.update:
+        missing = [f for f in fixtures if not os.path.exists(f.rstrip("/") + ".baseline")]
+        for path in missing:
+            if not options.silent:
+                log_result(path, "MISSING")
+        fixtures = [f for f in fixtures if f not in missing]
+    results.extend(run_one(f, config, options) for f in fixtures)
+    return results
+
+
+def summarize(results):
+    counts = {}
+    for r in results:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    parts = [f"{label}: {counts[key]}" for key, label in
+             (("passed", "Passed"), ("failed", "Failed"), ("updated", "Updated"), ("skipped", "Skipped"))
+             if counts.get(key)]
+    return "; ".join(parts) or "No tests to run"
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        usage="%(prog)s [options] FILE...",
+        description="Runs the selected files, captures/compares the output. "
+                    "Includes all fixtures within given directories.")
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("-b", dest="update", action="store_true", help="Update/create baselines")
+    parser.add_argument("-q", dest="quiet", action="store_true", help="Quiet: do not print diff/stderr on failures")
+    parser.add_argument("-s", dest="silent", action="store_true", help="Silent: do not print any status during testing")
+    parser.add_argument("-c", dest="continuous", action="store_true",
+                        help="Continuously run the given tests until first failure")
+    parser.add_argument("-f", dest="full_diff", action="store_true", help="Adds all baseline context to any diff")
+    parser.add_argument("-t", "--timeout", type=float, default=120, help="Seconds before a fixture fails (default 120)")
+    options = parser.parse_args()
+
+    config = load_config()
+    files = options.files or [os.path.relpath(os.path.join(TESTS_ROOT, g)) for g in DEFAULT_GROUPS]
+    loops = 0
+    while True:
+        loops += 1
+        results = run_tests(files, config, options)
+        if not options.silent:
+            print(summarize(results))
+        failures = sum(1 for r in results if r["status"] == "failed")
+        if not options.continuous or failures:
+            break
+    if options.continuous and not options.silent:
+        print(f"Exiting after {loops} loops")
+    sys.exit(min(failures, 127))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,47 @@
+# `validin commands` lists every project, yara, scan and bulk subcommand (filtered to those groups)
+$ validin commands -o list | grep -E '^(project|yara|scan|bulk) '
+[stdout]
+project list
+project show
+project create
+project edit
+project delete
+project indicators
+project add
+project remove
+project update
+project scans
+project alerts
+project alert-prefs
+project unalert
+project delete-alerts
+project members
+project share
+project unshare
+project permission
+project resources
+project resource-add
+project resource-note
+project resource-delete
+yara list
+yara show
+yara add
+yara edit
+yara delete
+yara matches
+yara delete-matches
+yara retrohunt
+yara cancel
+yara track
+yara untrack
+scan start
+scan status
+scan results
+scan link
+bulk list
+bulk status
+bulk edit
+bulk kill
+[exit 0]
+[requests]
+(none)

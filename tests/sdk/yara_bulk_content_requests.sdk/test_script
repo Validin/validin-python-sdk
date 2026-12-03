@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""YARA rule/match deletes, bulk job management, fetch_content validation and how rejected keys are classified."""
+
+from harness import attempt, show
+from validin import Client, YaraMatchRecord
+
+PID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+RID = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"
+JOB = "0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9"
+SHA1 = "fc742437c62fa1e248680e0035bafbc55923423b"
+MD5 = "d41d8cd98f00b204e9800998ecf8427e"
+client = Client()
+
+print("# delete a YARA rule")
+client.delete_yara_rule(PID, RID)
+
+print()
+print("# a match's \"indexes\" are its row ids, kept in to_dict()")
+match = YaraMatchRecord.from_api({"indexes": [7, 8], "Host/IP": [{"key": "a.example", "key_type": "dom"}]})
+show("row_ids", match.row_ids)
+show("to_dict row_ids", match.to_dict()["row_ids"])
+
+print()
+print("# delete_yara_matches takes matches, ints or numeric strings, de-duplicated; negatives are rejected")
+show("deleted", client.delete_yara_matches(PID, RID, [match, 9, "7"]))
+attempt("negative row id", lambda: client.delete_yara_matches(PID, RID, [-1]))
+
+print()
+print("# bulk jobs: list, rename (an empty name is a change), kill; edit with nothing to change raises")
+show("job ids", [job["job_id"] for job in client.bulk_jobs()])
+client.edit_bulk_job(JOB, name="")
+attempt("edit nothing", lambda: client.edit_bulk_job(JOB))
+client.kill_bulk_job(JOB)
+
+print()
+print("# fetch_content validates the kind and the hash before sending")
+attempt("kind pdf", lambda: client.fetch_content(SHA1, kind="pdf"))
+attempt("md5 for html", lambda: client.fetch_content(MD5))
+
+print()
+print("# 403s that say the key was rejected, and every 401, raise AuthError (auth_failed);")
+print("# other 403s (a project permission, a YARA refusal) are a plain forbidden error")
+for _ in range(7):
+    attempt("ping", client.ping)

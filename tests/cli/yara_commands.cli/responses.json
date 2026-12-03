@@ -1,0 +1,18 @@
+[
+  {"request": "GET /api/project/*/yara/rules",
+   "body": {"data": [{"rule_id": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", "name": "phish_kit",
+                      "versions": [{"version": 0}, {"version": 1}]}]}},
+  {"request": "GET /api/project/*/yara/rules/*/matches*",
+   "body": {"data": [{"Host/IP": [{"key": "evil.example", "key_type": "dom"},
+                                  {"key": "203.0.113.7", "key_type": "ip4"}],
+                      "Title": "Login", "Match Time": "2026-11-13T00:00:00Z"}], "has_more": false}},
+  {"request": "GET /api/project/*/yara/rules/*",
+   "body": {"rule_id": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", "rule_name": "phish_kit", "tracked_rule": false,
+            "versions": [{"version": 2, "source_text": "rule phish_kit { strings: $a = \"login\" condition: $a }"},
+                         {"version": 1, "source_text": "old"}]}},
+  {"request": "POST /api/project/*/yara/rules/add", "body": {"rule_id": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"}},
+  {"request": "POST /api/project/*/yara/rules/edit", "body": {"rule_id": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"}},
+  {"request": "POST /api/project/*/yara/rules/*/schedule", "body": {"status": "success", "run_id": "run-1"}},
+  {"request": "POST /api/project/*/yara/rules/*/matches/delete", "body": {"deleted": 2}},
+  {"request": "POST /api/project/*", "body": {"status": "success"}}
+]
