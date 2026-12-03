@@ -56,6 +56,60 @@ client.add_to_project("YOUR_PROJECT_ID", results.values)
 
 For more advanced workflows, see the [`examples/`](examples/) directory.
 
+## Command-Line Tool
+
+Installing the package also installs a `validin` command:
+
+```bash
+validin setup                 # save your API key
+validin dns example.com
+validin lookalikes acme.com -o list | validin reputation -
+validin pivots example.com    # where a value was seen on other hosts (links, certs, redirects...)
+validin threat show sdbot     # named threats, their indicators and reports
+validin commands --json       # every command, option and output field
+```
+
+### Shell completion
+
+Tab-complete commands, subcommands, options and option values (`--mode`, `--tag`, `-o`, ...)
+in bash, zsh and fish. `validin setup` offers to turn it on for the shell in `$SHELL`: it saves the
+script (`~/.validin/completion.<shell>`, or fish's completions directory) and adds one `source`
+line to `~/.bashrc` / `~/.zshrc`. Rerun `validin setup` to enable it later or refresh it.
+
+Completions are computed by the installed `validin` itself, so they stay current after upgrades.
+
+## AI Agent Skills
+
+[`skills/`](skills/) teaches AI coding agents to hunt with the `validin` CLI. Each skill is a
+self-contained `SKILL.md`:
+
+| Skill | Covers |
+|---|---|
+| `validin-cli` | install, auth, output envelope, exit codes, piping, cost and safety rules |
+| `validin-enrich` | reputation, verdicts and annotations (`reputation` / `enrich`), OSINT history and bulk context |
+| `validin-dns` | passive DNS, extra records, PTR, TXT-token hunts, subdomains |
+| `validin-web` | crawl history, fingerprint pivots (`crawl <hash>`, `pivots`), page content, certificates, live scans |
+| `validin-registration` | WHOIS/RDAP history, live lookups, reverse search on registration fields |
+| `validin-lookalikes` | typosquat and brand-abuse discovery and triage |
+| `validin-opendirs` | open directories, file-hash hosting, safe sample download |
+| `validin-projects` | projects, tags, alerts and YARA rules |
+| `validin-threats` | named threat actors and malware families, their indicators and reports |
+| `validin-investigate` | end-to-end investigation methodology and pivot playbooks |
+
+**Claude Code** (this repo is a plugin marketplace):
+
+```bash
+claude plugin marketplace add Validin/validin-python-sdk
+claude plugin install validin@validin
+```
+
+**Other agents** (Cursor, Windsurf, Cline, Codex, ...): the skills are plain markdown. Point your
+agent's rules file or `AGENTS.md` at `skills/<name>/SKILL.md`. Paths written as
+`${CLAUDE_SKILL_DIR}` are relative to that skill's folder.
+
+The skills need the CLI installed (`pip install validin-sdk`) and `VALIDIN_API_KEY` set in the
+agent's environment.
+
 ## Core Concepts
 
 ### Indicators
@@ -144,7 +198,10 @@ When you pass a list, the SDK:
 
 - Rate-limits requests to 5 queries/second
 - Retries transient failures (408, 429, 500, 502, 503, 504) with exponential backoff
-- Silently skips 404 responses
+- Keeps going when one indicator fails (not found, rejected, invalid) and records it in
+  `results.errors` as `{"indicator", "code", "status", "message"}`
+- Stops and raises `ApiError` on 401 (bad key) and on 429 once retries run out, since every
+  remaining query would fail the same way
 
 The returned `ResultSet` contains one child `ResultSet` per indicator. To flatten all results into a single deduplicated list, call `.aggregate()`:
 
@@ -259,7 +316,7 @@ Historic certificate transparency matches for a domain.
 | Domain         | `/api/axon/domain/certificates/:domain` |
 
 
-Does not support bulk queries. Options: `wildcard`, `limit` (1–20000), `first_seen`, `last_seen`, `lookback`, `time_format` (`unix` or `iso`).
+Supports bulk queries. Options: `wildcard`, `limit` (1–20000), `first_seen`, `last_seen`, `lookback`, `time_format` (`unix` or `iso`).
 
 ---
 
@@ -333,6 +390,11 @@ WHOIS/RDAP registration history for a domain or string.
 
 Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`, `wildcard`, `include_fields`.
 
+`field="REGISTRANT_EMAIL"` (or any name in `validin.REGISTRATION_FIELDS`) searches that one field as
+text via `/api/axon/string/registration/history2/:FIELD`, and the result keys are the matching domains.
+Values are sent as typed, even ones that look like domains. An unknown field name gives a warning
+(the API answers it with no records).
+
 ---
 
 ### `client.yara_matches(project_id, rule_id)`
@@ -360,6 +422,94 @@ Fetch stored HTML content by body hash.
 
 
 Supports bulk queries. Accepts a hash string, `Indicator`, or `HostResponse` object with a `body_hash`.
+
+---
+
+### `client.pivots(indicator, category=None)`
+
+Where a value was seen on other hosts: the IPs (`relation="ip"`) and hosts (`relation="host"`) whose
+crawled responses contained it, as `PivotRecord` objects. `category` says where it was seen:
+
+- **Domain:** pages linking to it (`ANCHORS_LINKS`, `JS_LINKS`...), certificates naming it (`CERT_DOMAIN`),
+  redirects to it (`LOCATION_DOMAIN`).
+- **Hash:** hosts that served it (`BODY_SHA1`, `HEADER_HASH`...).
+- **String:** hosts whose server banner, title or certificate fields contain it.
+- **IP or CIDR:** hosts that redirect to it (`LOCATION_IP4`, from the `Location:` header). IPs also get
+  rows for what the IP's own responses contained (`relation="observed_on"`: server banner, title,
+  hashes...), which you can pivot on next.
+
+Feed a row's `value` back in to pivot again.
+
+
+| Indicator Type | API Route                                                           |
+| -------------- | ------------------------------------------------------------------- |
+| Domain         | `/api/axon/domain/pivots/:domain[/:category]`                       |
+| IP             | `/api/axon/ip/pivots/:ip`, or `/api/axon/ip/pivots2/:ip/:category` |
+| CIDR           | `/api/axon/ip/pivots/:cidr` (no category)                           |
+| Hash           | `/api/axon/hash/pivots/:hash[/:category]`                           |
+| String         | `/api/axon/string/pivots2[/:category]`                              |
+
+
+Supports bulk queries. Options: `category`, `limit`, `first_seen`, `last_seen`, `lookback`, `annotate`,
+`wildcard`. Categories are case-insensitive and accept the `HOST-X` / `X-IP` forms. Known names per
+type are in `validin.PIVOT_CATEGORIES`. An IP takes only `LOCATION_IP4` (redirects to it). An unknown category returns
+no records rather than an error. 32/40/64-hex strings are treated as hashes.
+
+---
+
+### `client.osint_history(indicator)` / `client.osint_context(indicators)`
+
+`osint_history` returns the open-source lists and feeds (block lists, popularity rankings, cloud
+ranges...) that included a domain, IP or CIDR, as `OsintRecord` objects with `source`, `url`, `tags`
+and first/last seen. Public suffixes such as `co.uk` are refused by the API (`ApiError`, code
+`bad_request`). Supports bulk queries. Options: `limit`, `first_seen`, `last_seen`, `lookback`,
+`wildcard`.
+
+`osint_context` returns reputation annotations for many domains and IPs in one POST per 1,000, as
+`EnrichedIndicator` objects with `annotations` and `reasons`. Unlike `enrich()`, it gives no overall
+`score` or `verdict`.
+
+
+| Method          | API Route                                                            |
+| --------------- | -------------------------------------------------------------------- |
+| `osint_history` | `/api/axon/domain/osint/history/:domain`, `/api/axon/ip/osint/history/:ip` |
+| `osint_context` | `POST /api/axon/bulk/osint/context`                                  |
+
+---
+
+### Threat groups
+
+Named threats (actors, groups and malware families). These need the bulk or projects role.
+
+
+| Method                               | API Route                                   |
+| ------------------------------------ | ------------------------------------------- |
+| `threat_names(category=None)`        | `/api/threat/names`                         |
+| `threat_group(threat_key)`           | `/api/threat/group/:threat_key/summary`     |
+| `threat_group_indicators(threat_key)`| `/api/threat/group/:threat_key/indicators`  |
+| `threat_group_reports(threat_key)`   | `/api/threat/group/:threat_key/reports`     |
+
+
+`threat_names` returns `ThreatGroup` objects (category, aliases, indicator counts). `category` filters
+to `malicious`, `malware` or `suspicious`. `threat_group` adds the name, MITRE techniques and
+`activity` (indicators reported per period). Indicators are `ThreatIndicator` objects whose `key` is
+a typed `Indicator`, and reports are `ThreatReport` objects (`url`, `date`, `source`). The indicator
+and report methods take a list of keys for bulk lookups. An unknown key raises `ApiError` with code
+`not_found`.
+
+---
+
+### `client.submit_domains(domains)`
+
+Submit domains for Validin to start scanning. This can't be undone. Duplicates are dropped, and values
+that aren't domains are returned in `invalid` without being sent. The rest go 10,000 per request.
+Returns `{"requested", "valid", "accepted", "requests", "invalid"}`, where `accepted` is what the API
+took. Needs full API access.
+
+
+| API Route                            |
+| ------------------------------------ |
+| `POST /api/axon/submissions/domains` |
 
 ---
 
@@ -405,12 +555,12 @@ except ValidinError as e:
 
 ## API Coverage
 
-The SDK currently covers **24 of 76** API endpoints.
+The SDK currently covers **89 of 100** API endpoints.
 
 | Status | Method | Endpoint | Summary | SDK Method |
 |:------:|:------:|----------|---------|------------|
 | | | **Bulk** | | |
-| ❌ | POST | `/api/axon/bulk/osint/context` | Bulk OSINT Context | |
+| ✅ | POST | `/api/axon/bulk/osint/context` | Bulk OSINT Context | `osint_context()` |
 | | | **Domain** | | |
 | ✅ | GET | `/api/axon/domain/certificates/{domain}` | Domain Certificates | `certificates()` |
 | ✅ | GET | `/api/axon/domain/crawl/history/{domain}` | Domain Crawl History | `host_responses()` |
@@ -421,53 +571,78 @@ The SDK currently covers **24 of 76** API endpoints.
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS` | Domain DNS History - NS | |
 | ❌ | GET | `/api/axon/domain/dns/history/{domain}/NS_FOR` | Domain DNS History - NS_FOR | |
 | ✅ | GET | `/api/axon/domain/dns/hostname/{domain}` | Domain DNS Hostname | `ptr_history()` |
-| ❌ | GET | `/api/axon/domain/osint/history/{domain}` | Domain OSINT History | |
-| ❌ | GET | `/api/axon/domain/pivots/{domain}` | Domain Pivots | |
-| ❌ | GET | `/api/axon/domain/pivots/{domain}/{category}` | Domain Pivots - Category | |
+| ✅ | GET | `/api/axon/domain/osint/history/{domain}` | Domain OSINT History | `osint_history()` |
+| ✅ | GET | `/api/axon/domain/pivots/{domain}` | Domain Pivots | `pivots()` |
+| ✅ | GET | `/api/axon/domain/pivots/{domain}/{category}` | Domain Pivots - Category | `pivots(category=...)` |
 | ✅ | GET | `/api/axon/domain/registration/history/{domain}` | Domain Registration History | `registration_history()` |
-| ❌ | GET | `/api/axon/domain/registration/live/{domain}` | Domain Registration Live | |
+| ✅ | GET | `/api/axon/domain/registration/live/{domain}` | Domain Registration Live | `live_registration()` |
 | ✅ | GET | `/api/axon/domain/reputation/quick/{domain}` | Domain Reputation Quick | `enrich()` |
-| ❌ | GET | `/api/axon/domain/subdomains/{domain}` | Domain Subdomains | |
+| ✅ | GET | `/api/axon/domain/subdomains/{domain}` | Domain Subdomains | `subdomains()` |
 | ✅ | GET | `/api/lookalike/domain/{domain}` | Lookalike Domain | `lookalikes()` |
 | ✅ | GET | `/api/lookalike/regex` | Lookalike Regex | `lookalikes()` |
 | ❌ | GET | `/api/v2/domain/combined/connections/{domain}` | V2 Domain Combined Connections | |
 | | | **Hash** | | |
-| ❌ | GET | `/api/axon/hash/content/certificate/sha1/{hash}` | Hash Content Certificate (SHA1) | |
-| ❌ | GET | `/api/axon/hash/content/favicon/md5/{hash}` | Hash Content Favicon (MD5) | |
+| ✅ | GET | `/api/axon/hash/content/certificate/sha1/{hash}` | Hash Content Certificate (SHA1) | `fetch_content(kind="cert")` |
+| ✅ | GET | `/api/axon/hash/content/favicon/md5/{hash}` | Hash Content Favicon (MD5) | `fetch_content(kind="favicon")` |
 | ✅ | GET | `/api/axon/hash/content/html/sha1/{hash}` | Hash Content HTML (SHA1) | `fetch_content()` |
 | ✅ | GET | `/api/axon/hash/crawl/history/{hash}` | Hash Crawl History | `host_responses()` |
-| ❌ | GET | `/api/axon/hash/pivots/{hash}` | Hash Pivots | |
-| ❌ | GET | `/api/axon/hash/pivots/{hash}/{category}` | Hash Pivots - Category | |
+| ✅ | GET | `/api/axon/hash/pivots/{hash}` | Hash Pivots | `pivots()` |
+| ✅ | GET | `/api/axon/hash/pivots/{hash}/{category}` | Hash Pivots - Category | `pivots(category=...)` |
 | | | **IP** | | |
 | ✅ | GET | `/api/axon/ip/crawl/history/{ip}` | IP Crawl History | `host_responses()` |
-| ❌ | GET | `/api/axon/ip/crawl/history/{ip}/{cidr}` | IP Crawl History - (CIDR) | |
+| ✅ | GET | `/api/axon/ip/crawl/history/{ip}/{cidr}` | IP Crawl History - (CIDR) | `host_responses()` |
 | ✅ | GET | `/api/axon/ip/dns/extra/{ip}` | IP DNS Extra | `extra_history()` |
-| ❌ | GET | `/api/axon/ip/dns/extra/{ip}/{cidr}` | IP DNS Extra - (CIDR) | |
+| ✅ | GET | `/api/axon/ip/dns/extra/{ip}/{cidr}` | IP DNS Extra - (CIDR) | `extra_history()` |
 | ✅ | GET | `/api/axon/ip/dns/history/{ip}` | IP DNS History | `dns_history()` |
-| ❌ | GET | `/api/axon/ip/dns/history/{ip}/{cidr}` | IP DNS History - (CIDR) | |
+| ✅ | GET | `/api/axon/ip/dns/history/{ip}/{cidr}` | IP DNS History - (CIDR) | `dns_history()` |
 | ✅ | GET | `/api/axon/ip/dns/hostname/{ip}` | IP DNS Hostname | `ptr_history()` |
-| ❌ | GET | `/api/axon/ip/dns/hostname/{ip}/{cidr}` | IP DNS Hostname - (CIDR) | |
-| ❌ | GET | `/api/axon/ip/osint/history/{ip}` | IP OSINT History | |
-| ❌ | GET | `/api/axon/ip/osint/history/{ip}/{cidr}` | IP OSINT History - (CIDR) | |
-| ❌ | GET | `/api/axon/ip/pivots/{ip}` | IP Pivots | |
-| ❌ | GET | `/api/axon/ip/pivots/{ip}/{cidr}` | IP Pivots - (CIDR) | |
-| ❌ | GET | `/api/axon/ip/pivots2/{ip}/{category}` | IP Pivots - Category | |
+| ✅ | GET | `/api/axon/ip/dns/hostname/{ip}/{cidr}` | IP DNS Hostname - (CIDR) | `ptr_history()` |
+| ✅ | GET | `/api/axon/ip/osint/history/{ip}` | IP OSINT History | `osint_history()` |
+| ✅ | GET | `/api/axon/ip/osint/history/{ip}/{cidr}` | IP OSINT History - (CIDR) | `osint_history()` |
+| ✅ | GET | `/api/axon/ip/pivots/{ip}` | IP Pivots | `pivots()` |
+| ✅ | GET | `/api/axon/ip/pivots/{ip}/{cidr}` | IP Pivots - (CIDR) | `pivots()` |
+| ✅ | GET | `/api/axon/ip/pivots2/{ip}/{category}` | IP Pivots - Category | `pivots(category=...)` |
+| ✅ | GET | `/api/axon/ip/registration/live/{ip}` | IP Registration Live | `live_registration()` |
+| ✅ | GET | `/api/axon/ip/registration/live/{ip}/{cidr}` | CIDR Registration Live | `live_registration()` |
 | ✅ | GET | `/api/axon/ip/reputation/quick/{ip}` | IP Reputation Quick | `enrich()` |
+| | | **Open Directories** (beta) | | |
+| ✅ | GET | `/api/axon/domain/opendirs/{domain}` | Open Directories - Domain | `open_directories()` |
+| ✅ | GET | `/api/axon/ip/opendirs/{ip}` | Open Directories - IP | `open_directories()` |
+| ✅ | GET | `/api/axon/ip/opendirs/{ip}/{cidr}` | Open Directories - CIDR | `open_directories()` |
+| ✅ | GET | `/api/axon/opendirs/url` | Open Directories - URL | `open_directories_by_url()` |
+| ✅ | GET | `/api/axon/opendirs/query` | Open Directories - Query | `query_open_directories()` |
+| ✅ | GET | `/api/axon/opendirs/file/hash/{hash}` | Open Directories - File Hash | `open_directory_files_by_hash()` |
+| ✅ | GET | `/api/axon/opendirs/file/hash/{hash}/content` | Open Directories - File Content by Hash | `open_directory_file_content()` |
+| ✅ | GET | `/api/axon/opendirs/file/{id}/content` | Open Directories - File Content | `open_directory_file_content()` |
+| ✅ | GET | `/api/axon/opendirs/{id}` | Open Directories - Document | `get_open_directory()` |
+| ✅ | GET | `/api/axon/opendirs/{id}/entries` | Open Directories - Entries | `open_directory_entries()` |
 | | | **Projects** | | |
-| ❌ | GET | `/api/project/list` | Project List | |
-| ❌ | GET | `/api/project/{project_id}` | Project Details | |
-| ❌ | GET | `/api/project/{project_id}/alerts/dates` | Project - List Dates that have Alerts | |
-| ❌ | GET | `/api/project/{project_id}/alerts/latest` | Project - Latest Alerts | |
-| ❌ | GET | `/api/project/{project_id}/alerts/{date}` | Project - Alerts for Date | |
-| ❌ | GET | `/api/project/{project_id}/indicators` | Project - List Indicators | |
-| ✅ | POST | `/api/project/{project_id}/indicators/add` | Project - Add Indicators | `add_to_project()` |
-| ❌ | POST | `/api/project/{project_id}/indicators/add_note` | Project - Add Note to Indicators | |
-| ❌ | POST | `/api/project/{project_id}/indicators/delete` | Project - Delete Indicators | |
-| ❌ | POST | `/api/project/{project_id}/indicators/tags/add` | Project - Add Tags to Indicators | |
-| ❌ | POST | `/api/project/{project_id}/indicators/tags/delete` | Project - Delete Tags from Indicators | |
-| ❌ | GET | `/api/project/{project_id}/scans` | Project - List Scans | |
-| ❌ | GET | `/api/project/{project_id}/yara/rules` | Project - List Yara Rules | |
+| ✅ | GET | `/api/project/list` | Project List | `list_projects()` |
+| ✅ | POST | `/api/project/add` | Project - Create Project | `create_project()` |
+| ✅ | GET | `/api/project/{project_id}` | Project Details | `get_project()` |
+| ✅ | POST | `/api/project/{project_id}/edit` | Project - Edit Project | `edit_project()` |
+| ✅ | POST | `/api/project/{project_id}/delete` | Project - Delete Project | `delete_project()` |
+| ✅ | GET | `/api/project/{project_id}/alerts/dates` | Project - List Dates that have Alerts | `project_alert_dates()` |
+| ✅ | GET | `/api/project/{project_id}/alerts/latest` | Project - Latest Alerts | `latest_project_alerts()` |
+| ✅ | GET | `/api/project/{project_id}/alerts/{date}` | Project - Alerts for Date | `project_alerts()` |
+| ✅ | GET | `/api/project/{project_id}/indicators` | Project - List Indicators | `project_indicators()` |
+| ✅ | POST | `/api/project/{project_id}/indicators/add` | Project - Add Indicators | `add_to_project()`, `add_project_indicators()` |
+| ✅ | POST | `/api/project/{project_id}/indicators/add_note` | Project - Add Note to Indicators | `set_indicator_note()` |
+| ✅ | POST | `/api/project/{project_id}/indicators/delete` | Project - Delete Indicators | `remove_from_project()` |
+| ✅ | POST | `/api/project/{project_id}/indicators/tags/add` | Project - Add Tags to Indicators | `add_indicator_tags()` |
+| ✅ | POST | `/api/project/{project_id}/indicators/tags/delete` | Project - Delete Tags from Indicators | `remove_indicator_tags()` |
+| ✅ | GET | `/api/project/{project_id}/scans` | Project - List Scans | `project_scans()` |
+| ✅ | POST | `/api/project/{project_id}/scans/add` | Project - Add Scan | `add_scan_to_project()` |
+| ✅ | POST | `/api/project/{project_id}/scans/delete` | Project - Delete Scan | `remove_scan_from_project()` |
+| ✅ | GET | `/api/project/{project_id}/yara/rules` | Project - List Yara Rules | `yara_rules()` |
+| ✅ | POST | `/api/project/{project_id}/yara/rules/add` | Project - Add YARA Rule | `add_yara_rule()` |
+| ✅ | POST | `/api/project/{project_id}/yara/rules/edit` | Project - Edit YARA Rule | `edit_yara_rule()` |
+| ✅ | GET | `/api/project/{project_id}/yara/rules/{rule_id}` | Project - Get YARA Rule | `get_yara_rule()` |
 | ✅ | GET | `/api/project/{project_id}/yara/rules/{rule_id}/matches` | Project - List Matches for YARA rule | `yara_matches()` |
+| ✅ | POST | `/api/project/{project_id}/yara/rules/{rule_id}/{version}/schedule` | Project - Run Historical YARA Scan | `run_yara_retrohunt()` |
+| ✅ | POST | `/api/project/{project_id}/yara/rules/{rule_id}/cancel` | Project - Cancel Historical YARA Scan | `cancel_yara_retrohunt()` |
+| ✅ | POST | `/api/project/{project_id}/yara/rules/{rule_id}/{version}/track` | Project - Start Live YARA Tracking | `track_yara_rule()` |
+| ✅ | POST | `/api/project/{project_id}/yara/rules/{rule_id}/untrack` | Project - Stop Live YARA Tracking | `untrack_yara_rule()` |
 | | | **Scans** | | |
 | ✅ | GET | `/api/axon/live/scan/results/{scan_id}` | Live Scan Results | `get_scan()` |
 | ✅ | GET | `/api/axon/live/scan/results/{scan_id}/crawl` | Live Scan Results - Crawl | `scan()`, `get_scan_crawl_results()` |
@@ -475,25 +650,37 @@ The SDK currently covers **24 of 76** API endpoints.
 | | | **String** | | |
 | ✅ | GET | `/api/axon/string/dns/extra2` | String DNS Extra History | `extra_history()` |
 | ✅ | GET | `/api/axon/string/dns/history` | String DNS History | `dns_history()` |
-| ❌ | GET | `/api/axon/string/pivots2` | String Pivots | |
-| ❌ | GET | `/api/axon/string/pivots2/{category}` | String Pivots - Category | |
+| ✅ | GET | `/api/axon/string/pivots2` | String Pivots | `pivots()` |
+| ✅ | GET | `/api/axon/string/pivots2/{category}` | String Pivots - Category | `pivots(category=...)` |
 | ✅ | GET | `/api/axon/string/registration/history2` | String Registration History | `registration_history()` |
-| ❌ | GET | `/api/axon/string/registration/history2/{field}` | String Registration History - Category | |
+| ✅ | GET | `/api/axon/string/registration/history2/{field}` | String Registration History - Category | `registration_history(field=...)` |
 | | | **Threats** | | |
-| ❌ | GET | `/api/threat/group/{threat_key}/indicators` | Threat Group - List Indicators | |
-| ❌ | GET | `/api/threat/group/{threat_key}/reports` | Threat Group - List Reports | |
-| ❌ | GET | `/api/threat/group/{threat_key}/summary` | Threat Group - Summary | |
+| ✅ | GET | `/api/threat/group/{threat_key}/indicators` | Threat Group - List Indicators | `threat_group_indicators()` |
+| ✅ | GET | `/api/threat/group/{threat_key}/reports` | Threat Group - List Reports | `threat_group_reports()` |
+| ✅ | GET | `/api/threat/group/{threat_key}/summary` | Threat Group - Summary | `threat_group()` |
 | ❌ | GET | `/api/threat/indicators/recent` | Recent Threat Indicators | |
-| ❌ | GET | `/api/threat/names` | Threat Names | |
+| ✅ | GET | `/api/threat/names` | Threat Names | `threat_names()` |
 | ❌ | GET | `/api/threat/reports/recent` | Recent Threat Reports | |
 | | | **Utilities** | | |
 | ❌ | GET | `/api/axon/advanced/query` | Advanced Query | |
-| ❌ | POST | `/api/axon/submissions/domains` | Submissions Domains | |
+| ✅ | POST | `/api/axon/submissions/domains` | Submissions Domains | `submit_domains()` |
 | ❌ | GET | `/api/paths` | Paths | |
-| ❌ | GET | `/api/ping` | Ping | |
+| ✅ | GET | `/api/ping` | Ping | `ping()` |
 | ❌ | GET | `/api/profile/token` | Profile Token | |
-| ❌ | GET | `/api/profile/usage` | Profile Usage | |
+| ✅ | GET | `/api/profile/usage` | Profile Usage | `usage()` |
 | ❌ | GET | `/api/profile/usage/daily` | Profile Usage Daily | |
+
+## Development
+
+The tests are baseline fixtures that run the SDK and the `validin` command against a local
+fake Validin API, then compare their output with saved baselines:
+
+```bash
+tests/baseline          # run every fixture
+tests/baseline -b PATH  # create or update a fixture's baseline
+```
+
+See [tests/README.md](tests/README.md) for how fixtures and the fake API work.
 
 ## License
 
