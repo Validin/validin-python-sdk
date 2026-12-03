@@ -9,7 +9,7 @@ from validin.cli.runner import Command, Group, Option, Positional, usage_error
 PROJECT = Option(["-p", "--project"], "Project id that holds the rules.",
                  {"required": True, "metavar": "ID"})
 RULE = Positional("rule", "Rule id (see `validin yara list`).")
-SOURCE_FILE = Positional("file", "File with the full YARA source; '-' reads stdin.")
+SOURCE_FILE = Positional("file", "File with the full YARA source. Omit to read stdin.", nargs="?")
 VERSION = Option(["--version"], "Rule version (default: the latest).", {"type": int, "metavar": "N"})
 SOURCES = Option(["--source"], f"Content to match; repeatable ({', '.join(YARA_SOURCES)}; default: all).",
                  {"action": "append", "choices": YARA_SOURCES})
@@ -241,7 +241,7 @@ DELETE_MATCHES = Command(
     name="delete-matches",
     summary="Delete a rule's matches by row ID (the row_ids field of `validin yara matches --json`).",
     handler=_delete_matches,
-    positional=[RULE, Positional("row_id", "Match row IDs; '-' reads them from stdin.", nargs="+")],
+    positional=[RULE, Positional("row_id", "Match row IDs; omit to read stdin, one per line.", nargs="*")],
     options=[PROJECT],
     columns=("key", "action", "requested", "deleted"),
     fields=("key", "key_type", "type", "rule_id", "project_id", "action", "requested", "deleted"),

@@ -14,5 +14,6 @@
    }},
   {"request": "GET /api/axon/ip/dns/history/198.51.100.0/24",
    "body": {"records": {"A": [{"key": "198.51.100.9", "value": "evil.example", "value_type": "dom"}]}}},
-  {"request": "GET /api/axon/ip/*/198.51.100.0/24", "body": {"records": {}}}
+  {"request": "GET /api/axon/ip/*/198.51.100.0/24", "body": {"records": {}}},
+  {"request": "GET /api/axon/string/dns/history", "body": {"records": {}}}
 ]

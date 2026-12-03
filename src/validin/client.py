@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Callable, Sequence
 from datetime import date, datetime, timezone
@@ -12,6 +11,7 @@ from urllib.parse import urljoin
 
 import requests
 
+from ._config import DEFAULT_BASE_URL, resolve_connection
 from ._dates import date_window, normalize_date
 from ._inputs import is_many as _is_bulk
 from . import _clock as time_module
@@ -39,7 +39,6 @@ from .scan_record import ScanRecord
 from .subdomain_record import SubdomainRecord
 from .yara_match_record import YaraMatchRecord
 
-DEFAULT_BASE_URL = "https://app.validin.com"
 DEFAULT_BULK_MAX_RETRIES = 2
 DEFAULT_BULK_RETRY_BACKOFF_SECONDS = 0.5
 DEFAULT_BULK_RETRY_STATUS_CODES = frozenset({408, 425, 429, 500, 502, 503, 504})
@@ -84,7 +83,8 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         bulk_retry_backoff_seconds: float = DEFAULT_BULK_RETRY_BACKOFF_SECONDS,
         bulk_retry_status_codes: Optional[Iterable[int]] = None,
     ) -> None:
-        resolved_key = api_key or os.getenv("VALIDIN_API_KEY")
+        settings = resolve_connection(api_key, base_url)
+        resolved_key = settings["api_key"]
         if not resolved_key:
             raise ValueError("api_key is required")
         if bulk_max_retries < 0:
@@ -92,8 +92,7 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         if bulk_retry_backoff_seconds < 0:
             raise ValueError("bulk_retry_backoff_seconds must be >= 0")
 
-        resolved_base = base_url or os.getenv("VALIDIN_BASE_URL") or DEFAULT_BASE_URL
-        self.base_url = _ensure_scheme(resolved_base).rstrip("/") + "/"
+        self.base_url = _ensure_scheme(settings["base_url"]).rstrip("/") + "/"
         self.timeout = timeout
         self.bulk_max_retries = int(bulk_max_retries)
         self.bulk_retry_backoff_seconds = float(bulk_retry_backoff_seconds)
@@ -678,6 +677,11 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
             lookback=lookback, annotate=annotate, wildcard=wildcard,
             include_fields=include_fields, field=field,
         )
+        if _is_bulk(indicator) and field is not None:
+            # A field value is literal text even when it resembles a hash.
+            return self._run_bulk_query(indicator, run, coerce=lambda item: (
+                item if isinstance(item, Indicator) else Indicator(str(item), IndicatorType.STRING)
+            ))
         return self._run_bulk_query(indicator, run) if _is_bulk(indicator) else run(indicator)
 
     def get_registration_history(
@@ -1040,6 +1044,11 @@ class Client(ProjectsMixin, OpenDirectoriesMixin, BulkMixin, PivotsMixin, OsintM
         wildcard: Optional[bool],
     ) -> tuple[Indicator, Optional[bool]]:
         indicator = self._coerce_indicator(value)
+        if indicator.type == IndicatorType.HASH and not isinstance(value, Indicator):
+            # Inferred, not requested: a hex-only value here is a text token (TXT record, verification code).
+            indicator = Indicator(indicator.value, IndicatorType.STRING)
+        if indicator.type == IndicatorType.HASH:
+            raise UnsupportedIndicatorError("Hash indicators are unsupported for DNS and registration history")
         return _normalize_string_wildcard(indicator, wildcard)
 
     def _coerce_content_hash(self, value: Union[Indicator, str, HostResponse], kind: str = "html") -> str:

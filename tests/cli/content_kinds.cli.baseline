@@ -1,5 +1,5 @@
 # html (the default) asks for parsed fields and passes --date; the body is decoded, resources and indicators counted
-$ validin content fc742437c62fa1e248680e0035bafbc55923423b --date 2026-11-30
+$ validin content fc742437c62fa1e248680e0035bafbc55923423b --date 2026-11-30 --json
 [stdout]
 {"command":"content","query":{"indicators":["fc742437c62fa1e248680e0035bafbc55923423b"],"kind":"html","date":"2026-11-30"},"count":1,"truncated":false,"results":[{"key":"fc742437c62fa1e248680e0035bafbc55923423b","key_type":"hash","type":"CONTENT","first_seen":null,"last_seen":null,"kind":"html","hash":"fc742437c62fa1e248680e0035bafbc55923423b","html":"<html>hi</html>","text":"hi","resources":[{"type":"Script","url":"/s.js","domain":null}],"indicators":[{"host":"cdn.example","is_ip":false,"source":"script"}],"resource_count":1,"indicator_count":1}],"errors":[]}
 [exit 0]
@@ -7,7 +7,7 @@ $ validin content fc742437c62fa1e248680e0035bafbc55923423b --date 2026-11-30
 GET /api/axon/hash/content/html/sha1/fc742437c62fa1e248680e0035bafbc55923423b?date=2026-11-30&include_parsed=true -> 200
 
 # cert: subject, issuer and validity are parsed from the dump; no include_parsed, no html field
-$ validin content fc742437c62fa1e248680e0035bafbc55923423b --kind cert
+$ validin content fc742437c62fa1e248680e0035bafbc55923423b --kind cert --json
 [stdout]
 {"command":"content","query":{"indicators":["fc742437c62fa1e248680e0035bafbc55923423b"],"kind":"cert"},"count":1,"truncated":false,"results":[{"key":"fc742437c62fa1e248680e0035bafbc55923423b","key_type":"hash","type":"CONTENT","first_seen":null,"last_seen":null,"kind":"cert","hash":"fc742437c62fa1e248680e0035bafbc55923423b","issuer":"C = US, O = Let's Encrypt, CN = YR1","not_before":"Sep 30 23:44:46 2026 GMT","not_after":"Dec 29 23:44:45 2026 GMT","subject":"CN = *.github.io","pem":"-----BEGIN CERTIFICATE-----\nMII\n","human_readable":"Certificate:\n    Data:\n        Issuer: C = US, O = Let's Encrypt, CN = YR1\n        Validity\n            Not Before: Sep 30 23:44:46 2026 GMT\n            Not After : Dec 29 23:44:45 2026 GMT\n        Subject: CN = *.github.io\n"}],"errors":[]}
 [exit 0]
@@ -25,7 +25,7 @@ MII
 GET /api/axon/hash/content/certificate/sha1/fc742437c62fa1e248680e0035bafbc55923423b -> 200
 
 # favicon is looked up by MD5; size is the decoded length, data_b64 is kept
-$ validin content d41d8cd98f00b204e9800998ecf8427e --kind favicon
+$ validin content d41d8cd98f00b204e9800998ecf8427e --kind favicon --json
 [stdout]
 {"command":"content","query":{"indicators":["d41d8cd98f00b204e9800998ecf8427e"],"kind":"favicon"},"count":1,"truncated":false,"results":[{"key":"d41d8cd98f00b204e9800998ecf8427e","key_type":"hash","type":"CONTENT","first_seen":null,"last_seen":null,"kind":"favicon","hash":"d41d8cd98f00b204e9800998ecf8427e","data_b64":"iVBORy4uLi4=","size":8}],"errors":[]}
 [exit 0]
@@ -33,14 +33,14 @@ $ validin content d41d8cd98f00b204e9800998ecf8427e --kind favicon
 GET /api/axon/hash/content/favicon/md5/d41d8cd98f00b204e9800998ecf8427e -> 200
 
 # the hash length must match the kind; no request is made
-$ validin content fc742437c62fa1e248680e0035bafbc55923423b --kind favicon
+$ validin content fc742437c62fa1e248680e0035bafbc55923423b --kind favicon --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"favicon content is looked up by MD5 (32 hex characters); got fc742437c62fa1e248680e0035bafbc55923423b","hint":"--kind html and --kind cert take SHA-1 hashes; --kind favicon takes MD5."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin content d41d8cd98f00b204e9800998ecf8427e
+$ validin content d41d8cd98f00b204e9800998ecf8427e --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"html content is looked up by SHA-1 (40 hex characters); got d41d8cd98f00b204e9800998ecf8427e","hint":"--kind html and --kind cert take SHA-1 hashes; --kind favicon takes MD5."}}
 [exit 2]

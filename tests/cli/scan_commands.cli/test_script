@@ -5,9 +5,9 @@ validin scan start evil.example -o list
 # status -o list prints just the status
 validin scan status scan-0001 -o list
 # results come from the crawl endpoint, one row per host, tagged with the scan id
-validin scan results scan-0001
+validin scan results scan-0001 --json
 # link and unlink (--remove) a scan to a project
-validin scan link scan-0001 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
-validin scan link scan-0001 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --remove
+validin scan link scan-0001 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
+validin scan link scan-0001 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --remove --json
 # --wait with a scan that never finishes: timeout error on stderr naming the scan, exit 1, nothing on stdout
-validin scan results scan-0001 --wait --timeout 5
+validin scan results scan-0001 --wait --timeout 5 --json

@@ -1,28 +1,28 @@
 # every yara command needs a project (-p); without one argparse exits 2
-validin yara list
+validin yara list --json
 # list: one row per rule, with its latest version
-validin yara list -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin yara list -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
 # show -o list prints just the latest source
 validin yara show 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -o list
 # add from a file, then from stdin; both send the source text as is
-validin yara add rule.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
-validin yara add - -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d < rule.yar
+validin yara add rule.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
+validin yara add - -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d < rule.yar --json
 # a file that can't be read is a usage error
-validin yara add nope.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin yara add nope.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
 # edit looks up the latest version (2) and sends it with the rule name
-validin yara edit 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a rule.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin yara edit 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a rule.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
 # matches: --order maps to sort_order; Host/IP splits into host and ip, Match Time becomes first_seen
-validin yara matches 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --order desc
+validin yara matches 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --order desc --json
 # retrohunt uses the latest version when --version is not given
-validin yara retrohunt 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --hours 72 --notify alert
+validin yara retrohunt 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --hours 72 --notify alert --json
 # lookback is bounded (168 hours); no request is made
-validin yara retrohunt 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --version 1 --hours 500
+validin yara retrohunt 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --version 1 --hours 500 --json
 # track a given version with chosen sources; untrack and cancel are version-less
-validin yara track 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --version 1 --source ip4
-validin yara untrack 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
-validin yara cancel 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --run-id run-1
+validin yara track 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --version 1 --source ip4 --json
+validin yara untrack 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
+validin yara cancel 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --run-id run-1 --json
 # delete needs --yes; without it nothing is sent
-validin yara delete 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
-validin yara delete 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --yes
+validin yara delete 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
+validin yara delete 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --yes --json
 # delete-matches posts row ids
-validin yara delete-matches 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a 7 8 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin yara delete-matches 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a 7 8 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json

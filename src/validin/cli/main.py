@@ -7,6 +7,8 @@ import sys
 from typing import List, Optional
 
 from validin.cli import render
+from validin._config import load_config
+from validin.cli.config import output_format
 from validin.cli.runner import EXIT_USAGE, Group, add_command, add_group, common_parent, execute
 
 
@@ -30,7 +32,7 @@ def _format_from_argv(argv: List[str]) -> str:
             return argv[i + 1]
         if arg.startswith("--output="):
             return arg.split("=", 1)[1]
-    return render.default_format()
+    return output_format(load_config())
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="validin",
         description="Validin threat intelligence from the command line. "
-                    "Output is a table on a terminal and JSON when piped; "
+                    "Choose your default output format with validin setup. "
                     "`validin commands --json` describes everything for scripts and agents.",
         epilog="examples:\n"
                "  validin setup\n"

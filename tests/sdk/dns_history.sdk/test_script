@@ -2,7 +2,7 @@
 """DNS history: query parameters, record parsing, rows and the envelope; CIDR routing."""
 
 from harness import attempt, show
-from validin import Client
+from validin import Client, Indicator, IndicatorType
 
 client = Client()
 
@@ -25,3 +25,8 @@ print()
 print("# endpoints without a CIDR route refuse one before any request")
 for method in ("enrich", "reputation", "certificates", "registration_history"):
     attempt(method, lambda: getattr(client, method)("198.51.100.0/24"))
+
+print()
+print("# a hex-only string is a text search here; an explicit hash Indicator is refused")
+attempt("inferred", lambda: len(client.dns_history("1a2b3c4d5e6f7a8b9c0d")))
+attempt("explicit hash", lambda: client.dns_history(Indicator("1a2b3c4d5e6f7a8b9c0d", IndicatorType.HASH)))

@@ -8,7 +8,8 @@ from typing import Any, Optional, Tuple
 import requests
 
 from validin.cli import term
-from validin.cli.config import _DEFAULT_ENDPOINT, get_config_path, load_config, save_config
+from validin._config import DEFAULT_BASE_URL, get_config_path, load_config
+from validin.cli.config import OUTPUT_FORMATS, output_format, save_config
 from validin.errors import ApiError
 
 _VERIFY_PATH = "api/profile/usage"
@@ -66,7 +67,7 @@ def run_setup(intro: bool = True) -> Optional[dict[str, Any]]:
     print()
 
     key = _ask_key(cfg.get("api_key"))
-    endpoint = term.prompt("API endpoint", cfg.get("endpoint") or _DEFAULT_ENDPOINT)
+    endpoint = term.prompt("API endpoint", cfg.get("endpoint") or DEFAULT_BASE_URL)
 
     while True:
         with term.Spinner(f"Verifying credentials against {endpoint}"):
@@ -92,6 +93,7 @@ def run_setup(intro: bool = True) -> Optional[dict[str, Any]]:
 
     cfg["api_key"] = key
     cfg["endpoint"] = endpoint
+    cfg["output_format"] = term.select("Default output format", OUTPUT_FORMATS, current=output_format(cfg))
     save_config(cfg)
     print(f"{term.CHECK} Saved to {term.dim(str(get_config_path()))}")
     offer_completion()

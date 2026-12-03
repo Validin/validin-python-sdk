@@ -23,18 +23,12 @@ import shutil
 import sys
 from typing import Any, Iterable, Optional, Sequence, TextIO
 
-FORMATS = ("table", "json", "jsonl", "csv", "list")
-
 
 def is_tty(stream: TextIO) -> bool:
     try:
         return stream.isatty()
     except (AttributeError, ValueError):
         return False
-
-
-def default_format(stream: TextIO = None) -> str:
-    return "table" if is_tty(stream or sys.stdout) else "json"
 
 
 def color_enabled(stream: TextIO) -> bool:
@@ -224,7 +218,7 @@ def _write_summary(envelope: dict, err: TextIO) -> None:
     count = envelope.get("count", 0)
     note = f"{count} result{'s' if count != 1 else ''}"
     if envelope.get("truncated"):
-        note += " (truncated by the API limit; raise --limit or narrow the query)"
+        note = f"* {note} (truncated by the API limit; raise --limit or narrow the query)"
     err.write(note + "\n")
 
 

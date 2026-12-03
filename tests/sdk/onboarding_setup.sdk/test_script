@@ -14,6 +14,7 @@ import stat
 from pathlib import Path
 
 from harness import attempt, show
+from validin import Client
 from validin.cli import onboarding
 from validin.cli.config import get_config_path
 
@@ -30,7 +31,7 @@ class Exhausted(Exception):
     pass
 
 
-def script(*, keys=(), inputs=(), choices=()):
+def script(*, keys=(), inputs=(), choices=(), output=None):
     """Queue the answers for one run_setup; returns the queues so leftovers can be shown."""
     queues = {"keys": list(keys), "inputs": list(inputs), "choices": list(choices)}
 
@@ -52,7 +53,7 @@ def script(*, keys=(), inputs=(), choices=()):
 
     def fake_select(title, choices, current=None):
         print(f"{title} {list(choices)}")
-        answer = take("choices", "  selected: ")
+        answer = (output or current) if title == "Default output format" else take("choices", "  selected: ")
         print(f"  selected: {answer!r}")
         return answer
 
@@ -124,6 +125,21 @@ home = scenario("typed_endpoint")
 run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok"]))
 show("config file", json.loads(get_config_path().read_text()))
 
+def check_client(key, endpoint, **kwargs):
+    client = Client(**kwargs)
+    assert client.session.headers["Authorization"] == f"Bearer {key}"
+    assert client.base_url == endpoint.rstrip("/") + "/"
+
+check_client("secret-key-1234", BASE + "/ok")
+os.environ["VALIDIN_API_KEY"] = "env-key"
+check_client("env-key", BASE + "/ok")
+os.environ["VALIDIN_BASE_URL"] = BASE + "/env"
+check_client("explicit-key", BASE + "/env", api_key="explicit-key")
+check_client("env-key", BASE + "/explicit", base_url=BASE + "/explicit")
+del os.environ["VALIDIN_API_KEY"]
+del os.environ["VALIDIN_BASE_URL"]
+print("SDK uses saved credentials and resolves each override independently.")
+
 print()
 print("# first run: an empty key is refused until one is entered")
 scenario("key_required")
@@ -176,7 +192,7 @@ show("files", files(home))
 print()
 print("# already installed: a second setup refreshes the script without asking (no answer is scripted)")
 home = scenario("bash_refresh", shell="bash")
-run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok", "y"]))
+run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok", "y"], output="csv"))
 script_path = home / ".validin" / "completion.bash"
 script_path.write_text("stale")
 print("## second run: Enter keeps the saved key and endpoint")

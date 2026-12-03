@@ -1,19 +1,19 @@
 # --limit defaults to 100 (sent and echoed in the query); 0 sends no limit; 20000 is the maximum
-$ validin dns example.com
+$ validin dns example.com --json
 [stdout]
 {"command":"dns","query":{"indicators":["example.com"],"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]
 [requests]
 GET /api/axon/domain/dns/history/example.com?limit=100 -> 200
 
-$ validin dns example.com --limit 0
+$ validin dns example.com --limit 0 --json
 [stdout]
 {"command":"dns","query":{"indicators":["example.com"]},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]
 [requests]
 GET /api/axon/domain/dns/history/example.com -> 200
 
-$ validin dns example.com --limit 20000
+$ validin dns example.com --limit 20000 --json
 [stdout]
 {"command":"dns","query":{"indicators":["example.com"],"limit":20000},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]
@@ -43,14 +43,14 @@ $ validin lookalikes acme.com --limit 251 --json
 (none)
 
 # registration --live rejects an explicit --limit, and sends none by default
-$ validin registration example.com --live --limit 5
+$ validin registration example.com --live --limit 5 --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--limit, --lookback, --first-seen, --last-seen, --annotate and --wildcard apply to history, not --live."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin registration example.com --live
+$ validin registration example.com --live --json
 [stdout]
 {"command":"registration","query":{"indicators":["example.com"],"live":true},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]
@@ -58,7 +58,7 @@ $ validin registration example.com --live
 GET /api/axon/domain/registration/live/example.com?mode=rdap&normalize=true -> 200
 
 # --types is case-insensitive, trimmed and de-duplicated
-$ validin dns example.com --types "ns, a,NS"
+$ validin dns example.com --types "ns, a,NS" --json
 [stdout]
 {"command":"dns","query":{"indicators":["example.com"],"types":"ns, a,NS","limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]

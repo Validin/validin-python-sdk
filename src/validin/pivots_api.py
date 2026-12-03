@@ -30,7 +30,6 @@ PIVOT_CATEGORIES: Dict[str, tuple] = {
 }
 
 _CATEGORY = re.compile(r"\A[A-Z0-9_]+\Z")
-_HEX_HASH = re.compile(r"\A(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64})\Z")
 
 
 def normalize_pivot_category(category: str) -> str:
@@ -88,9 +87,8 @@ class PivotsMixin:
         - **String:** hosts whose server banner, title, certificate fields... contain it.
 
         ``category`` (e.g. ``"TITLE"``, ``"BODY_SHA1"``) limits the lookup to one
-        category; an IP takes only ``LOCATION_IP4``, and a CIDR takes none. A value of 32, 40 or 64 hex
-        characters is looked up as a hash; pass ``Indicator(value,
-        IndicatorType.HASH)`` for other hashes (header or banner hashes).
+        category; an IP takes only ``LOCATION_IP4``, and a CIDR takes none. Hex strings of even length
+        greater than 16 are inferred as hashes.
         Returns :class:`PivotRecord` objects.
         """
         category_name = normalize_pivot_category(category) if category is not None else None
@@ -102,18 +100,10 @@ class PivotsMixin:
             return self._build_pivot_result_set(payload, indicator_obj)
 
         if is_many(indicator, (str, bytes, Indicator)):
-            return self._run_bulk_query(indicator, run, coerce=self._coerce_pivot_indicator)
-        return run(self._coerce_pivot_indicator(indicator))
+            return self._run_bulk_query(indicator, run)
+        return run(self._coerce_indicator(indicator))
 
     # -- helpers ----------------------------------------------------------
-
-    def _coerce_pivot_indicator(self, value: Union[Indicator, str]) -> Indicator:
-        if isinstance(value, Indicator):
-            return value
-        text = str(value)
-        if _HEX_HASH.match(text):
-            return Indicator(text, IndicatorType.HASH)
-        return Indicator.from_str(text)
 
     @staticmethod
     def _pivots_request(indicator: Indicator, category: Optional[str]) -> tuple:

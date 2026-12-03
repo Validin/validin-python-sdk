@@ -2,7 +2,7 @@
 validin threat list -o table
 validin threat list --category malware,suspicious -o list
 validin threat list --search EXRAT -o table
-validin threat list --category evil
+validin threat list --category evil --json
 # show: one summary; several keys report unknown ones as errors (exit 5)
 validin threat show Example_RAT -o table
 validin threat show example_rat --json

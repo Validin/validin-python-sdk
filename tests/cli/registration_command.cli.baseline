@@ -36,7 +36,7 @@ $ validin registration flat.example --json
 GET /api/axon/domain/registration/history/flat.example?limit=100 -> 200
 
 # a non-domain value searches registration strings
-$ validin registration admin@example.com
+$ validin registration admin@example.com --json
 [stdout]
 {"command":"registration","query":{"indicators":["admin@example.com"],"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
 [exit 0]
@@ -73,7 +73,7 @@ note: NOT_A_FIELD isn't a known registration field, and unknown fields return no
 GET /api/axon/string/registration/history2/NOT_A_FIELD?limit=100&string=admin@example.com -> 200
 
 # --live: the live endpoint; --mode whois and --raw (normalize=false); row type LIVE_WHOIS
-$ validin registration example.com --live --mode whois --raw
+$ validin registration example.com --live --mode whois --raw --json
 [stdout]
 {"command":"registration","query":{"indicators":["example.com"],"live":true,"mode":"whois","raw":true},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"LIVE_WHOIS","first_seen":"2026-11-14T00:00:00+00:00","last_seen":"2026-11-14T00:00:00+00:00","registration":{"domain":{"value":"example.com","type":"domain"},"registrar":{"value":"IANA","type":"string"},"nameservers":[],"status":[],"registered":[],"expires":[],"updated":[],"changed":[],"deleted":[],"transfer":[],"snapshot_date":"2026-11-14T00:00:00+00:00","protocol":"WHOIS","source":null,"server":null,"network":[],"start_ip":null,"end_ip":null,"netname":null,"handle":null,"country":null,"org":null},"raw":{"domain":"example.com","registrar":["IANA"],"date":"20261114T000000Z"}}],"errors":[]}
 [exit 0]
@@ -81,35 +81,35 @@ $ validin registration example.com --live --mode whois --raw
 GET /api/axon/domain/registration/live/example.com?mode=whois&normalize=false -> 200
 
 # invalid combinations are usage errors and make no request
-$ validin registration 8.8.8.8
+$ validin registration 8.8.8.8 --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"Registration history covers domains and strings; for IPs use --live."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin registration "free text" --live
+$ validin registration "free text" --live --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--live looks up domains, IPs and CIDRs, not free-text strings."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin registration example.com --live --lookback 5
+$ validin registration example.com --live --lookback 5 --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--limit, --lookback, --first-seen, --last-seen, --annotate and --wildcard apply to history, not --live."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin registration example.com --raw
+$ validin registration example.com --raw --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--mode and --raw only apply with --live."}}
 [exit 2]
 [requests]
 (none)
 
-$ validin registration example.com --live --field REGISTRAR
+$ validin registration example.com --live --field REGISTRAR --json
 [stderr]
 {"error":{"code":"usage_error","status":null,"message":"--field searches registration history, not --live."}}
 [exit 2]

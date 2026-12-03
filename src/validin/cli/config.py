@@ -5,30 +5,16 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from pathlib import Path
 from typing import Any, Optional
 
-_DEFAULT_ENDPOINT = "https://app.validin.com"
+from validin._config import get_config_path, load_config, resolve_connection
 
-# Same variable names the SDK's Client reads, so one environment serves both.
-ENV_API_KEY = "VALIDIN_API_KEY"
-ENV_ENDPOINT = "VALIDIN_BASE_URL"
+OUTPUT_FORMATS = ("table", "json", "jsonl", "csv", "list")
 
 
-def get_config_path() -> Path:
-    return Path.home() / ".validin" / "config.json"
-
-
-def load_config() -> dict[str, Any]:
-    path = get_config_path()
-    if not path.exists():
-        return {}
-    try:
-        with path.open() as f:
-            data = json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return {}
-    return data if isinstance(data, dict) else {}
+def output_format(config: dict[str, Any]) -> str:
+    value = config.get("output_format")
+    return value if value in OUTPUT_FORMATS else "table"
 
 
 def save_config(data: dict[str, Any]) -> None:
@@ -64,23 +50,8 @@ def resolve_settings(
     """
     file_cfg = load_config()
 
-    def pick(flag_value, env_name, cfg_name, default=None):
-        for source, value in (
-            ("flag", flag_value),
-            ("env", os.environ.get(env_name)),
-            ("config", file_cfg.get(cfg_name)),
-            ("default", default),
-        ):
-            if value:
-                return value, source
-        return None, None
-
-    key, key_source = pick(api_key, ENV_API_KEY, "api_key")
-    base_url, endpoint_source = pick(endpoint, ENV_ENDPOINT, "endpoint", _DEFAULT_ENDPOINT)
     return {
-        "api_key": key,
-        "api_key_source": key_source,
-        "base_url": base_url,
-        "endpoint_source": endpoint_source,
+        **resolve_connection(api_key, endpoint, file_cfg),
+        "output_format": output_format(file_cfg),
         "config_path": str(get_config_path()),
     }

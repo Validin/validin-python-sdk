@@ -3,7 +3,7 @@
 # Top level: every command and group, aliases (e.g. enrich) included
 $ validin __complete --shell fish -- ''
 [stdout]
-setup	Interactively save your API key and endpoint, and set up tab completi…
+setup	Interactively save your API key, endpoint and output format, and set …
 dns	DNS resolution history (A/AAAA/NS/CNAME...), extra records (--extra) …
 reputation	Reputation score, verdict and threat-intel annotations for domains an…
 enrich	Reputation score, verdict and threat-intel annotations for domains an…
@@ -76,7 +76,7 @@ lookup	Open directories crawled on a domain, IP or CIDR, newest first.
 $ validin __complete --shell fish -- registration example.com --
 [stdout]
 --help	show this help message and exit
---output	Output format (default: table on a terminal, json when piped).
+--output	Output format (overrides the default saved by validin setup).
 --json	Shorthand for -o json.
 --api-key	API key (default: $VALIDIN_API_KEY, then the config file).
 --endpoint	API base URL (default: $VALIDIN_BASE_URL, then the config file).

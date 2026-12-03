@@ -114,7 +114,7 @@ def _commands(client, ctx):
     described = [c.describe() for c in all_commands()]
     described.append({
         "name": "setup",
-        "summary": "Interactive: save an API key and endpoint to the config file and offer shell "
+        "summary": "Save your API key, endpoint and default output format. Set up shell "
                    "tab completion. Needs a terminal; "
                    "agents should set VALIDIN_API_KEY instead.",
         "interactive": True,
@@ -129,7 +129,7 @@ def _commands(client, ctx):
             "csv": "one result per row; nested values JSON-encoded",
             "list": "the command's list_field, one unique value per line (for piping)",
         },
-        "default_format": "table on a terminal, json otherwise",
+        "default_format": ctx.settings["output_format"],
         "exit_codes": {str(k): v for k, v in EXIT_CODES.items()},
         "environment": {"VALIDIN_API_KEY": "API key", "VALIDIN_BASE_URL": "API endpoint"},
     }}})

@@ -1,33 +1,33 @@
 # 403s whose message says the key itself was rejected, and every 401, are auth_failed: exit 3 after one request
-$ validin ping
+$ validin ping --json
 [stderr]
 {"error":{"code":"auth_failed","status":403,"message":"Unauthorized user","hint":"Check the key with `validin ping`, or run `validin setup`."}}
 [exit 3]
 [requests]
 GET /api/ping -> 403
 
-$ validin ping
+$ validin ping --json
 [stderr]
 {"error":{"code":"auth_failed","status":403,"message":"The token is invalid.","hint":"Check the key with `validin ping`, or run `validin setup`."}}
 [exit 3]
 [requests]
 GET /api/ping -> 403
 
-$ validin ping
+$ validin ping --json
 [stderr]
 {"error":{"code":"auth_failed","status":403,"message":"The token has expired.","hint":"Check the key with `validin ping`, or run `validin setup`."}}
 [exit 3]
 [requests]
 GET /api/ping -> 403
 
-$ validin ping
+$ validin ping --json
 [stderr]
 {"error":{"code":"auth_failed","status":401,"message":"A token must be passed.","hint":"Check the key with `validin ping`, or run `validin setup`."}}
 [exit 3]
 [requests]
 GET /api/ping -> 401
 
-$ validin ping
+$ validin ping --json
 [stderr]
 {"error":{"code":"auth_failed","status":401,"message":"anything","hint":"Check the key with `validin ping`, or run `validin setup`."}}
 [exit 3]
@@ -35,14 +35,14 @@ $ validin ping
 GET /api/ping -> 401
 
 # other 403s ("Not authorized" is a project permission; a YARA refusal) are forbidden: exit 1
-$ validin ping
+$ validin ping --json
 [stderr]
 {"error":{"code":"forbidden","status":403,"message":"Not authorized"}}
 [exit 1]
 [requests]
 GET /api/ping -> 403
 
-$ validin ping
+$ validin ping --json
 [stderr]
 {"error":{"code":"forbidden","status":403,"message":"Unable to untrack YARA rule"}}
 [exit 1]
@@ -50,7 +50,7 @@ $ validin ping
 GET /api/ping -> 403
 
 # a rejected key stops a multi-indicator query after the first request
-$ validin dns a.example b.example c.example
+$ validin dns a.example b.example c.example --json
 [stderr]
 {"error":{"code":"auth_failed","status":403,"message":"Unauthorized user","hint":"Check the key with `validin ping`, or run `validin setup`."}}
 [exit 3]

@@ -10,7 +10,7 @@ Every Validin skill drives the `validin` CLI (from the `validin-sdk` Python pack
 ## Install and authenticate
 
 ```bash
-pip install validin-sdk==0.2.0     # installs the `validin` command (Python 3.9+)
+pip install validin-sdk==0.3.0     # installs the `validin` command (Python 3.9+)
 validin version
 ```
 
@@ -35,7 +35,7 @@ Use `--json` for agent decisions: it preserves results, errors and coverage meta
 
 | Format | When | Shape |
 |---|---|---|
-| `--json` / `-o json` | default when piped; parse this | `{command, query, count, truncated, results, errors}` |
+| `--json` / `-o json` | request explicitly when parsing results | `{command, query, count, truncated, results, errors}` |
 | `-o jsonl` | record-only exports into `jq` or a file | one result object per line |
 | `-o list` | feeding the next command | one unique value per line (the command's list field) |
 | `-o table` | showing a person | columns; counts and errors on stderr |
@@ -48,15 +48,15 @@ Use `--json` for agent decisions: it preserves results, errors and coverage meta
 
 ## Many indicators
 
-Every command that takes indicators accepts several at once, or `-` to read one per line from stdin (blank lines and `#` comments are skipped, duplicates dropped). Prefer one CLI invocation to a shell loop; most lookup batches still make one HTTP request per indicator:
+Every command that takes indicators reads piped or redirected stdin when you omit the indicators; given arguments, it leaves stdin unread. Blank lines and `#` comments on stdin are skipped, and duplicates are dropped. Prefer one CLI invocation to a shell loop; most lookup batches still make one HTTP request per indicator:
 
 ```bash
 validin dns evil.example 203.0.113.7 --json
-validin subdomains evil.example -o list | validin dns - --json
-cat iocs.txt | validin reputation - -o jsonl
+validin subdomains evil.example -o list | validin dns --json
+validin reputation -o jsonl < iocs.txt
 ```
 
-Indicator types are inferred: IP, CIDR, MD5/SHA-1/SHA-256 hash (where a command takes hashes), domain, else string. A value is a domain only when it can name one: at least two labels from a-z, 0-9, `-`, `_`, a real-looking TLD, and underscores only below the registered name (`_dmarc.example.com` is a domain). Registrar names, emails, TXT tokens and single words are strings. Force a type with `--as TYPE`, e.g. `--as string` to search a domain-shaped value as text, or `--as hash` for a fingerprint that is not 32/40/64 hex characters.
+Indicator types are inferred: IP, CIDR, hash (an even number of hex characters, at least 18), domain, else string. A value is a domain only when it can name one: at least two labels from a-z, 0-9, `-` and `_`, with underscores allowed only before the final two labels (`_dmarc.example.com` is a domain). The final label can be short or numeric, as in `node.x` or `node.123`. Other single words and emails are strings. Force a type with `--as TYPE`, e.g. `--as string` to search a domain-shaped value as text, or `--as hash` for a fingerprint that falls outside the inference rule.
 
 ## Exit codes and errors
 

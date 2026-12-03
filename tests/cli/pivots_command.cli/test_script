@@ -19,8 +19,8 @@ validin pivots 203.0.113.7 --category BODY_SHA1 -o table
 # a failed request gets an error row, not the note
 validin pivots missing.example --category NOT_A_CATEGORY -o table
 # usage errors make no request: a CIDR with a category, a malformed category, lookback with dates
-validin pivots 203.0.113.0/30 --category SERVER
-validin pivots example.com --category "two words"
-validin pivots example.com --lookback 7 --first-seen 2026-11-01
+validin pivots 203.0.113.0/30 --category SERVER --json
+validin pivots example.com --category "two words" --json
+validin pivots example.com --lookback 7 --first-seen 2026-11-01 --json
 # one indicator failing is a partial result (exit 5)
 validin pivots example.com missing.example -o table

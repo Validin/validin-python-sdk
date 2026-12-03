@@ -1,11 +1,21 @@
 # usage counts only quota usage: 4 of today's 54 requests used the quota (96 of 100 remain);
 # the other 50 were YARA/alert meters, reported separately
-validin usage
+validin usage --json
 # usage --by-path reads the per-path endpoint: zero rows dropped, sorted by path, quota paths marked
-validin usage --by-path
+validin usage --by-path --json
 # ping reports settings; the key is masked to its last four characters and its source is env
-validin ping
+validin ping --json
 # version needs no API key and makes no request
-env -u VALIDIN_API_KEY validin version
+env -u VALIDIN_API_KEY validin version --json
 # setup refuses without a terminal (stdin here is not a TTY)
 validin setup
+# A fresh config uses table output in pipes
+validin version | cat
+# Save a CSV preference and redirect stdout
+mkdir -p "$HOME/.validin" && echo '{"output_format":"csv"}' > "$HOME/.validin/config.json"
+validin version > "$HOME/version.csv" && cat "$HOME/version.csv"
+# A flag overrides the saved format for one invocation
+validin version --json
+validin version | cat
+# An older config without a format still works
+echo '{}' > "$HOME/.validin/config.json" && validin version

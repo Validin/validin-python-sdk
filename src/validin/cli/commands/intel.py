@@ -40,7 +40,7 @@ CRAWL = Command(
         "validin crawl 203.0.113.0/24 --lookback 7 -o jsonl",
         "validin crawl example.com --json | jq -r '.results[].response.body_hash' | validin content -",
         "validin crawl fc742437c62fa1e248680e0035bafbc55923423b -o list   # IPs serving this body",
-        "validin crawl e4c0c878065037deb4ae --as hash   # header_hash: not 32/40/64 hex, so say --as",
+        "validin crawl e4c0c878065037deb4ae   # header hash",
     ),
 )
 

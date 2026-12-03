@@ -51,11 +51,14 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: ''
 Verifying credentials against https://app.validin.com…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/default_endpoint/.validin/config.json
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "https://app.validin.com"
+    "endpoint": "https://app.validin.com",
+    "output_format": "table"
   }
 verified with:
   [
@@ -78,17 +81,22 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/typed_endpoint/.validin/config.json
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 config file:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
+SDK uses saved credentials and resolves each override independently.
 
 # first run: an empty key is refused until one is entered
 
@@ -101,11 +109,14 @@ API key: <hidden 'good-key-5678'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/key_required/.validin/config.json
 run_setup returned:
   {
     "api_key": "good-key-5678",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 
 # a rejected key can be re-entered (the second check succeeds)
@@ -124,11 +135,14 @@ What next? ['Re-enter API key', 'Change endpoint', 'Save without verifying', 'Ca
 API key: <hidden 'good-key-5678'>
 Verifying credentials against http://fake-validin/flaky…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/reenter_key/.validin/config.json
 run_setup returned:
   {
     "api_key": "good-key-5678",
-    "endpoint": "http://fake-validin/flaky"
+    "endpoint": "http://fake-validin/flaky",
+    "output_format": "table"
   }
 
 # the endpoint can be changed after a failed check
@@ -147,11 +161,14 @@ What next? ['Re-enter API key', 'Change endpoint', 'Save without verifying', 'Ca
 API endpoint [http://fake-validin/reject]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/change_endpoint/.validin/config.json
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 
 # cancel after a failed check saves nothing
@@ -186,16 +203,20 @@ Verifying credentials against http://127.0.0.1:9…
 What next? ['Re-enter API key', 'Change endpoint', 'Save without verifying', 'Cancel']
   selected: 'Save without verifying'
 
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/save_anyway/.validin/config.json
 run_setup returned:
   {
     "api_key": "key-for-pilot",
-    "endpoint": "http://127.0.0.1:9"
+    "endpoint": "http://127.0.0.1:9",
+    "output_format": "table"
   }
 config file:
   {
     "api_key": "key-for-pilot",
-    "endpoint": "http://127.0.0.1:9"
+    "endpoint": "http://127.0.0.1:9",
+    "output_format": "table"
   }
 
 # tab completion is offered for zsh; Enter, y and YES all install it, hooked into ~/.zshrc once
@@ -208,6 +229,8 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/zsh_yes_0/.validin/config.json
 
 Enable tab completion for zsh? [Y]: ''
@@ -215,7 +238,8 @@ Enable tab completion for zsh? [Y]: ''
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 script registers with compdef: true
 rc hook lines: 1
@@ -236,6 +260,8 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/zsh_yes_1/.validin/config.json
 
 Enable tab completion for zsh? [Y]: 'y'
@@ -243,7 +269,8 @@ Enable tab completion for zsh? [Y]: 'y'
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 script registers with compdef: true
 rc hook lines: 1
@@ -264,6 +291,8 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/zsh_yes_2/.validin/config.json
 
 Enable tab completion for zsh? [Y]: 'YES'
@@ -271,7 +300,8 @@ Enable tab completion for zsh? [Y]: 'YES'
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 script registers with compdef: true
 rc hook lines: 1
@@ -293,6 +323,8 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/bash_no/.validin/config.json
 
 Enable tab completion for bash? [Y]: 'n'
@@ -300,7 +332,8 @@ Skipped. Run `validin setup` again to enable it later.
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 .bashrc exists: false
 files:
@@ -318,6 +351,8 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'csv'
 ✓ Saved to <TMPDIR>/home/bash_refresh/.validin/config.json
 
 Enable tab completion for bash? [Y]: 'y'
@@ -325,7 +360,8 @@ Enable tab completion for bash? [Y]: 'y'
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "csv"
   }
 ## second run: Enter keeps the saved key and endpoint
 
@@ -336,11 +372,14 @@ API key […1234]: <hidden ''>
 API endpoint [http://fake-validin/ok]: ''
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'csv'
 ✓ Saved to <TMPDIR>/home/bash_refresh/.validin/config.json
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "csv"
   }
 script refreshed: true
 rc hook lines: 1
@@ -354,6 +393,8 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/bash_install_fails/.validin/config.json
 
 Enable tab completion for bash? [Y]: 'y'
@@ -362,7 +403,8 @@ Try again later with: validin setup
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 config exists: true
 
@@ -375,11 +417,14 @@ API key: <hidden 'secret-key-1234'>
 API endpoint [https://app.validin.com]: 'http://fake-validin/ok'
 Verifying credentials against http://fake-validin/ok…
 ✓ Connected.
+Default output format ['table', 'json', 'jsonl', 'csv', 'list']
+  selected: 'table'
 ✓ Saved to <TMPDIR>/home/tcsh/.validin/config.json
 run_setup returned:
   {
     "api_key": "secret-key-1234",
-    "endpoint": "http://fake-validin/ok"
+    "endpoint": "http://fake-validin/ok",
+    "output_format": "table"
   }
 [exit 0]
 

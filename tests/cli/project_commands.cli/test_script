@@ -1,34 +1,34 @@
 # list: one row per project, keyed by its id
-validin project list
+validin project list --json
 # show fetches one project; the table shows id and name first
 validin project show 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -o table
 # create sends name and description, then sets the TLP with a follow-up edit; list output is the id
 validin project create "Campaign X" --description phish --tlp AMBER -o list
 # edit: "none" clears the TLP, --auto-alerts on enables auto alerts
-validin project edit 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --tlp none --auto-alerts on
+validin project edit 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --tlp none --auto-alerts on --json
 # edit with nothing to change is a usage error; no request is made
-validin project edit 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin project edit 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
 # delete needs --yes; without it nothing is sent
-validin project delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
-validin project delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --yes
+validin project delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
+validin project delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --yes --json
 # indicators: --tag filters client-side; dom becomes key_type domain
-validin project indicators 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --tag confirmed
+validin project indicators 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --tag confirmed --json
 # add from stdin groups indicators by stored type and passes tag and note
-printf 'evil.example\n203.0.113.7\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' | validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d - --tag "ground truth" --note kit
+printf 'evil.example\n203.0.113.7\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' | validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d - --tag "ground truth" --note kit --json
 # CIDRs can't be added; an unknown tag is rejected by argparse; no request is made
-validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d 203.0.113.0/24
-validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example --tag nope
+validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d 203.0.113.0/24 --json
+validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example --tag nope --json
 # remove posts the indicator grouped by type
-validin project remove 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example
+validin project remove 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example --json
 # update: a.com gets tag and note; b.com's tag fails (404) and is reported, exit 5
-validin project update 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a.com b.com --tag confirmed --note x
+validin project update 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a.com b.com --tag confirmed --note x --json
 # update with nothing to change is a usage error
-validin project update 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a.com
+validin project update 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a.com --json
 # alerts: without --date, the newest alert date is fetched
-validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json
 # --dates lists the dates; --date picks one (dashes allowed); both together is a usage error
 validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --dates -o list
-validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --date 2026-11-01
-validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --date 2026-11-01 --dates
+validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --date 2026-11-01 --json
+validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --date 2026-11-01 --dates --json
 # no alert dates yet: an empty result, exit 0
-validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --json

@@ -49,7 +49,7 @@ POST /api/axon/submissions/domains -> 403
   }
 
 # nothing valid: usage error, no request
-$ validin submit "not a domain"
+$ validin submit "not a domain" --json
 [stderr]
 {"error":{"code":"unsupported_indicator","status":null,"message":"not a domain: string indicators are not supported here (accepted: domain)"}}
 [exit 2]

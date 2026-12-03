@@ -1,11 +1,11 @@
 # crawl history for a domain; --lookback is passed through; the row carries the response
-validin crawl example.com --lookback 7
+validin crawl example.com --lookback 7 --json
 # table: key, ip, port, title, body hash, last seen; list prints the response IP
 validin crawl example.com -o table
 validin crawl example.com -o list
 # a SHA1 fingerprint pivots through the hash endpoint
 validin crawl 0123456789abcdef0123456789abcdef01234567 -o list
-# --as hash forces a hash pivot for a value that doesn't look like one
-validin crawl e4c0c878065037deb4ae --as hash -o list
+# a 20-character header hash uses the hash endpoint
+validin crawl e4c0c878065037deb4ae -o list
 # free-text strings are not accepted; no request is made
-validin crawl "free text"
+validin crawl "free text" --json
