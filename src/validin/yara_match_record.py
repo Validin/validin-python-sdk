@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Mapping, Optional
 
+from ._record import core_fields
+
 
 def _coerce_str(value: Any) -> Optional[str]:
     if value in (None, ""):
@@ -102,6 +104,14 @@ def _extract_scalar_string(value: Any) -> Optional[str]:
     return _coerce_str(extracted)
 
 
+def _row_ids(value: Any) -> tuple:
+    """``indexes`` arrives as a list of ints (or a ``;``/``,``-joined string)."""
+    if value in (None, ""):
+        return ()
+    items = value if isinstance(value, Sequence) and not isinstance(value, str) else str(value).replace(",", ";").split(";")
+    return tuple(n for n in (_coerce_int(i) for i in items) if n is not None)
+
+
 @dataclass(frozen=True)
 class YaraMatchRecord:
     host: Optional[str]
@@ -114,6 +124,8 @@ class YaraMatchRecord:
     response_date: Optional[datetime]
     match_time: Optional[datetime]
     html: Optional[str] = None
+    # Match row IDs ("indexes"), for Client.delete_yara_matches.
+    row_ids: tuple = ()
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
@@ -152,6 +164,7 @@ class YaraMatchRecord:
             response_date=_parse_timestamp(_extract_key_value(payload.get("Response Date"))),
             match_time=_parse_timestamp(_extract_key_value(payload.get("Match Time"))),
             html=html_value,
+            row_ids=_row_ids(payload.get("indexes")),
             raw=dict(payload),
         )
 
@@ -173,17 +186,20 @@ class YaraMatchRecord:
         )
 
     def to_dict(self) -> dict:
+        key = self.host or self.ip
         data = {
-            "Host": self.host,
-            "IP": self.ip,
-            "Response": self.response,
-            "Path": self.path,
-            "Title": self.title,
-            "Hash": self.hash,
-            "Bytes Received": self.bytes_received,
-            "Response Date": self.response_date.isoformat() if self.response_date else None,
-            "Match Time": self.match_time.isoformat() if self.match_time else None,
+            **core_fields(key, "domain" if self.host else "ip", "YARA_MATCH", self.match_time, self.match_time),
+            "host": self.host,
+            "ip": self.ip,
+            "response": self.response,
+            "path": self.path,
+            "title": self.title,
+            "hash": self.hash,
+            "bytes_received": self.bytes_received,
+            "response_date": self.response_date.isoformat() if self.response_date else None,
+            "match_time": self.match_time.isoformat() if self.match_time else None,
+            "row_ids": list(self.row_ids),
         }
         if self.html is not None:
-            data["HTML"] = self.html
+            data["html"] = self.html
         return data

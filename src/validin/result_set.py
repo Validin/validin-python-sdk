@@ -62,9 +62,48 @@ class ResultSet(Sequence[LeafRecord]):
         for record in self._iter_leaf_records():
             if hasattr(record, "to_dict"):
                 rows.append(record.to_dict())
+            elif isinstance(record, Mapping):
+                rows.append(dict(record))
             else:
                 rows.append({"value": record})
         return rows
+
+    @property
+    def errors(self) -> List[dict]:
+        """Per-indicator failures from a bulk call (``indicator``, ``code``, ``status``, ``message``)."""
+        errors = list(self.metadata.get("errors") or [])
+        for record in self.records:
+            if isinstance(record, ResultSet):
+                errors.extend(record.errors)
+        return errors
+
+    @property
+    def truncated(self) -> bool:
+        """True when the API capped any part of this result (raise the limit to see more)."""
+        if self.limited:
+            return True
+        return any(record.truncated for record in self.records if isinstance(record, ResultSet))
+
+    def to_envelope(
+        self,
+        *,
+        command: Optional[str] = None,
+        query: Optional[Mapping[str, Any]] = None,
+    ) -> dict:
+        """The JSON shape every CLI command emits.
+
+        ``{"command", "query", "count", "truncated", "results", "errors"}``;
+        ``results`` holds one flat dict per record (see each model's ``to_dict``).
+        """
+        rows = self.to_rows()
+        return {
+            "command": command,
+            "query": dict(query or {}),
+            "count": len(rows),
+            "truncated": self.truncated,
+            "results": rows,
+            "errors": self.errors,
+        }
 
     @property
     def keys_str(self) -> List[str]:

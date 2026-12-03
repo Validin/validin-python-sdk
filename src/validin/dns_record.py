@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Optional
 
 from .indicator import Indicator, IndicatorType
-from .enriched_indicator import EnrichedIndicator
+from .enriched_indicator import EnrichedIndicator, intel_fields
 
 
 def _parse_timestamp(value: Any) -> Optional[datetime]:
@@ -63,7 +63,7 @@ class DNSRecord:
 
         key = None
         if key_value not in (None, ""):
-            key = Indicator(str(key_value), query_indicator_type)
+            key = Indicator.for_query_key(str(key_value), query_indicator_type)
 
         value = None
         if value_value not in (None, ""):
@@ -113,7 +113,9 @@ class DNSRecord:
             "key_type": self.key.type.value if self.key else None,
             "type": self.type,
             "value": self.value.value if self.value else None,
-            "value_type": self.value_type or (self.value.type.value if self.value else None),
+            # Same vocabulary as key_type (domain/ip/cidr/...), not the API's dom/ip4.
+            "value_type": self.value.type.value if self.value else self.value_type,
             "first_seen": self.first_seen.isoformat() if self.first_seen else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
+            **intel_fields(key=self.key, value=self.value),
         }

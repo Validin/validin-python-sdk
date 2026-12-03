@@ -139,7 +139,7 @@ class ScanRecord(HostResponseRecord):
         key = value.host or value.ip
         return cls(
             key=key,
-            type="scan",
+            type="SCAN_RESULT",
             value=value,
             first_seen=value.time,
             last_seen=value.time,

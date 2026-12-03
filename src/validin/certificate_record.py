@@ -119,8 +119,6 @@ class CertificateObservation:
             "fingerprint_sha256": self.fingerprint_sha256,
             "domains": list(self.domains),
             "links": list(self.links),
-            "type": self.type,
-            "time": self.time.isoformat() if self.time else None,
         }
 
 

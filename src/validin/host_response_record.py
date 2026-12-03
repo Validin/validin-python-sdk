@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Optional
 from urllib.parse import urlsplit
 
-from .enriched_indicator import EnrichedIndicator
+from .enriched_indicator import EnrichedIndicator, intel_fields
 from .indicator import Indicator, IndicatorType
 
 
@@ -265,7 +265,6 @@ class HostResponse:
             "ip": self.ip.to_dict() if self.ip else None,
             "scheme": self.scheme,
             "port": self.port,
-            "type": self.type,
             "time": self.time.isoformat() if self.time else None,
             "banner": self.banner,
             "banner_b64": self.banner_b64,
@@ -308,7 +307,7 @@ class HostResponseRecord:
 
         key = None
         if key_value not in (None, ""):
-            key = Indicator(str(key_value), query_indicator_type)
+            key = Indicator.for_query_key(str(key_value), query_indicator_type)
 
         key_intel = payload.get("key_intel")
         if key is not None and isinstance(key_intel, Mapping) and key_intel:
@@ -320,7 +319,9 @@ class HostResponseRecord:
 
         return cls(
             key=key,
-            type=str(record_type),
+            # Hash pivots group rows by the matched index (BODY_SHA1_DOC_ID, ...);
+            # the _DOC_ID suffix is internal.
+            type=str(record_type).removesuffix("_DOC_ID"),
             value=value,
             first_seen=_parse_timestamp(payload.get("first_seen")),
             last_seen=_parse_timestamp(payload.get("last_seen")),
@@ -345,4 +346,5 @@ class HostResponseRecord:
             "first_seen": self.first_seen.isoformat() if self.first_seen else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
             "response": self.value.to_dict() if self.value else None,
+            **intel_fields(key=self.key),
         }

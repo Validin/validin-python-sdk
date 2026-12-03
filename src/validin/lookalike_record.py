@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .indicator import Indicator, IndicatorType
 
@@ -47,6 +47,18 @@ def _parse_timestamp(value: Any) -> Optional[datetime]:
     return None
 
 
+def _recent_dns(value: Any) -> Dict[str, List[str]]:
+    """``{"NS": [{"value": ..., "dates": ...}, ...]}`` -> ``{"NS": [values]}``."""
+    if not isinstance(value, Mapping):
+        return {}
+    out: Dict[str, List[str]] = {}
+    for kind, entries in value.items():
+        values = [str(e.get("value")) for e in (entries or []) if isinstance(e, Mapping) and e.get("value")]
+        if values:
+            out[str(kind)] = list(dict.fromkeys(values))
+    return out
+
+
 @dataclass(frozen=True)
 class LookalikeRecord:
     key: Indicator
@@ -54,6 +66,11 @@ class LookalikeRecord:
     match: Optional[str] = None
     similarity: Optional[int] = None
     first_seen: Optional[datetime] = None
+    registrar: Optional[str] = None
+    registered: Optional[datetime] = None
+    # Current DNS by record type, e.g. {"NS": ["a.ns.example"], "A": ["192.0.2.1"]}
+    recent_dns: Mapping[str, List[str]] = field(default_factory=dict)
+    types: Tuple[str, ...] = ()
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
@@ -68,6 +85,10 @@ class LookalikeRecord:
             match=str(payload.get("match")).strip() if payload.get("match") not in (None, "") else None,
             similarity=_coerce_int(payload.get("similarity")),
             first_seen=_parse_timestamp(payload.get("first_seen")),
+            registrar=str(payload.get("rar")).strip() if payload.get("rar") not in (None, "") else None,
+            registered=_parse_timestamp(payload.get("reg")),
+            recent_dns=_recent_dns(payload.get("recent_dns")),
+            types=tuple(str(t) for t in (payload.get("types") or []) if t not in (None, "")),
             raw=dict(payload),
         )
 
@@ -92,8 +113,14 @@ class LookalikeRecord:
         return {
             "key": self.key.value,
             "key_type": self.key.type.value,
+            "type": "LOOKALIKE",
+            "first_seen": self.first_seen.isoformat() if self.first_seen else None,
+            "last_seen": None,
             "keyword": self.keyword,
             "match": self.match,
             "similarity": self.similarity,
-            "first_seen": self.first_seen.isoformat() if self.first_seen else None,
+            "registrar": self.registrar,
+            "registered": self.registered.isoformat() if self.registered else None,
+            "recent_dns": {kind: list(values) for kind, values in self.recent_dns.items()},
+            "types": list(self.types),
         }
