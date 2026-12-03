@@ -1,0 +1,79 @@
+[stdout]
+# one domain, annotated: value_type is inferred when the payload omits it
+count: 2
+rows:
+  [
+    {
+      "first_seen": "2024-10-01T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2024-11-13T00:00:00+00:00",
+      "type": "A",
+      "value": "93.184.215.14",
+      "value_intel": {
+        "annotations": [
+          {
+            "category": "c2",
+            "description": null,
+            "key": null,
+            "key_type": null,
+            "risk_cat": null,
+            "title": "Beacon",
+            "value": null,
+            "value_type": null
+          }
+        ],
+        "informational": {
+          "asn": 15133
+        },
+        "reasons": [
+          "Beacon"
+        ],
+        "score": null,
+        "verdict": null
+      },
+      "value_type": "ip"
+    },
+    {
+      "first_seen": "2024-10-01T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2024-11-13T00:00:00+00:00",
+      "type": "NS",
+      "value": "a.iana-servers.net",
+      "value_type": "domain"
+    }
+  ]
+envelope results are the rows: true
+rest of envelope:
+  {
+    "command": "dns",
+    "count": 2,
+    "errors": [],
+    "query": {
+      "indicators": [
+        "example.com"
+      ]
+    },
+    "truncated": true
+  }
+
+# a CIDR goes to the ip routes; record keys are the individual IPs
+first key: ip 198.51.100.9
+extra_history: 0
+ptr_history: 0
+host_responses: 0
+
+# endpoints without a CIDR route refuse one before any request
+enrich: raised ValueError: enrich only supports domain or ip indicators
+reputation: raised ValueError: reputation only supports domain or ip indicators
+certificates: raised ValueError: certificates only supports domain indicators
+registration_history: raised ValueError: registration_history only supports domain or string indicators
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/domain/dns/history/example.com?limit=10&annotate=intel -> 200
+GET /api/axon/ip/dns/history/198.51.100.0/24 -> 200
+GET /api/axon/ip/dns/extra/198.51.100.0/24 -> 200
+GET /api/axon/ip/dns/hostname/198.51.100.0/24 -> 200
+GET /api/axon/ip/crawl/history/198.51.100.0/24 -> 200

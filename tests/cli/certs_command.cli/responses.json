@@ -1,0 +1,33 @@
+[
+  {"request": "GET /api/axon/domain/certificates/grouped.example",
+   "body": {"records": {"ctstream": [
+     {"key": "grouped.example", "key_type": "dom", "first_seen": 1764547200, "last_seen": 1764547200,
+      "value": {"common_name": "grouped.example", "cert_issuer": "R11", "not_before": "2026-01-01T00:00:00Z",
+                "not_after": "2027-01-01T00:00:00Z", "update_type": "PreCertEntry", "type": null, "time": null,
+                "details": {"fingerprint_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},
+     {"key": "grouped.example", "key_type": "dom", "first_seen": 1764547200, "last_seen": 1764547200,
+      "value": {"common_name": "grouped.example", "cert_issuer": "R11", "not_before": "2026-06-01T00:00:00Z",
+                "not_after": "2027-01-01T00:00:00Z", "update_type": "X509LogEntry", "type": null, "time": null,
+                "details": {"fingerprint_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}},
+     {"key": "grouped.example", "key_type": "dom", "first_seen": 1764633600, "last_seen": 1764633600,
+      "value": {"common_name": "grouped.example", "cert_issuer": "R11", "not_before": "2026-01-01T00:00:00Z",
+                "not_after": "2027-01-01T00:00:00Z", "update_type": "X509LogEntry", "type": null, "time": null,
+                "details": {"fingerprint_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},
+     {"key": "grouped.example", "key_type": "dom", "first_seen": 1764460800, "last_seen": 1764460800,
+      "value": {"common_name": "grouped.example", "cert_issuer": "R11", "not_before": "2026-01-01T00:00:00Z",
+                "not_after": "2027-01-01T00:00:00Z", "update_type": "X509LogEntry", "type": null, "time": null,
+                "details": {"fingerprint_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}
+   ]}}},
+  {"request": "GET /api/axon/domain/certificates/example.org",
+   "body": {"records": {"CT": [{
+     "key": "example.org", "key_type": "dom", "first_seen": 1731456000, "last_seen": 1731456000,
+     "value": {"common_name": "example.org", "cert_issuer": "R11", "not_before": "2026-10-01T00:00:00Z",
+               "not_after": "2026-12-30T00:00:00Z",
+               "details": {"fingerprint_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}}}]}}},
+  {"request": "GET /api/axon/domain/certificates/*",
+   "body": {"records": {"CT": [{
+     "key": "example.com", "key_type": "dom", "first_seen": 1731456000, "last_seen": 1731456000,
+     "value": {"common_name": "example.com", "cert_issuer": "R11", "not_before": "2026-10-01T00:00:00Z",
+               "not_after": "2026-12-30T00:00:00Z",
+               "details": {"fingerprint_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}}}]}}}
+]

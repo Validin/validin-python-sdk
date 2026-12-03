@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Project sharing, members, alert preferences, alert removal and resources: request shapes and validation."""
+
+from harness import attempt, show
+from validin import Client
+
+PID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+UID = "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f"
+client = Client()
+
+print("# share builds one entry per user (email or id) and returns the newly shared count")
+show("shared", client.share_project(PID, ["a@example.com", UID], permission="add-indicators", alert=True,
+                                    notify=True, message="hi"))
+
+print()
+print("# share validates the permission and the number of users (1-100) before sending")
+attempt("permission owner", lambda: client.share_project(PID, "a@example.com", permission="owner"))
+attempt("no users", lambda: client.share_project(PID, []))
+
+print()
+print("# unshare a user, leave the project, set a member's permission")
+client.unshare_project(PID, UID)
+client.leave_project(PID)
+client.set_member_permission(PID, UID, "view")
+
+print()
+print("# members come from the project payload; without a members field (not enterprise) it raises")
+show("members", client.project_members(PID))
+attempt("members without the field", lambda: client.project_members(PID))
+
+print()
+print("# alert preferences: types are de-duplicated, a single string becomes a list; unknown sources are rejected")
+show("set", client.set_project_alert_preferences(PID, {"dns": ["A", "NS", "A"], "osint": "new"}))
+attempt("unknown source", lambda: client.set_project_alert_preferences(PID, {"whois": ["A"]}))
+show("get (none set)", client.project_alert_preferences(PID))
+
+print()
+print("# stop_alerting groups indicators by stored type (dom, ip4, ip6)")
+show("removed", client.stop_alerting(PID, ["evil.example", "203.0.113.7", "2001:db8::1"]))
+
+print()
+print("# delete_project_alerts takes row ids or alert rows; bad ids are rejected before sending")
+show("deleted", client.delete_project_alerts(PID, [42, {"alert_rowid": 43, "alert_id": "x"}]))
+for bad in ([0], [True], ["5"], []):
+    attempt(f"delete alerts {bad!r}", lambda bad=bad: client.delete_project_alerts(PID, bad))
+
+print()
+print("# resources: URLs are trimmed; an empty note is allowed; deletes are de-duplicated; only http(s) URLs")
+client.add_project_resource(PID, " https://example.com/r ", "note")
+client.set_project_resource_note(PID, "https://example.com/r", "")
+show("deleted", client.delete_project_resources(PID, ["https://a.example", "https://a.example"]))
+attempt("ftp resource", lambda: client.add_project_resource(PID, "ftp://example.com"))

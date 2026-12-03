@@ -1,0 +1,57 @@
+# --dry-run validates and counts, and sends nothing; -o list prints the domains
+$ validin submit new.example NEW.example other.example --dry-run -o table
+[stdout]
+REQUESTED  VALID  REQUESTS  DRY_RUN
+2          2      0         yes
+[stderr]
+1 result
+[exit 0]
+[requests]
+(none)
+
+$ printf 'a.example\nb.example\n# comment\n' | validin submit - --dry-run -o list
+[stdout]
+a.example
+b.example
+[exit 0]
+[requests]
+(none)
+
+# a real submission: ACCEPTED is what the API took; non-domains are error rows (exit 5)
+$ validin submit new.example other.example 203.0.113.7 -o table
+[stdout]
+REQUESTED  VALID  ACCEPTED  REQUESTS  DRY_RUN
+2          2      2         1         no
+[stderr]
+1 result
+error: 203.0.113.7: ip indicators are not supported here (accepted: domain) [unsupported_indicator]
+[exit 5]
+[requests]
+POST /api/axon/submissions/domains -> 200
+  {
+    "domains": [
+      "new.example",
+      "other.example"
+    ]
+  }
+
+# the API took none of them (403 No Domains Submitted): accepted 0
+$ validin submit unscannable.example --json
+[stdout]
+{"command":"submit","query":{"indicators":["unscannable.example"]},"count":1,"truncated":false,"results":[{"key":"submission","key_type":null,"type":"SUBMISSION","first_seen":null,"last_seen":null,"requested":1,"valid":1,"accepted":0,"requests":1,"dry_run":false,"domains":["unscannable.example"]}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/axon/submissions/domains -> 403
+  {
+    "domains": [
+      "unscannable.example"
+    ]
+  }
+
+# nothing valid: usage error, no request
+$ validin submit "not a domain"
+[stderr]
+{"error":{"code":"unsupported_indicator","status":null,"message":"not a domain: string indicators are not supported here (accepted: domain)"}}
+[exit 2]
+[requests]
+(none)

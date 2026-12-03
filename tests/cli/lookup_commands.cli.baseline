@@ -1,0 +1,55 @@
+# dns --extra: the extra-records endpoint; --types is trimmed and joined into categories_include
+$ validin dns example.com --extra --types "TXT, MX"
+[stdout]
+{"command":"dns","query":{"indicators":["example.com"],"extra":true,"types":"TXT, MX","limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/dns/extra/example.com?limit=100&categories_include=TXT,MX -> 200
+
+# dns --ptr: reverse lookups for an IP
+$ validin dns 8.8.8.8 --ptr
+[stdout]
+{"command":"dns","query":{"indicators":["8.8.8.8"],"ptr":true,"limit":100},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/ip/dns/hostname/8.8.8.8?limit=100 -> 200
+
+# --ptr rejects a free-text string, naming it; --ptr and --extra together are a usage error
+$ validin dns "free text" --ptr
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--ptr needs domains, IPs or CIDRs, got: free text"}}
+[exit 2]
+[requests]
+(none)
+
+$ validin dns example.com --ptr --extra
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--extra and --ptr are mutually exclusive."}}
+[exit 2]
+[requests]
+(none)
+
+# enrich is an alias of reputation: one REPUTATION row with verdict, score and annotations
+$ validin enrich example.com
+[stdout]
+{"command":"reputation","query":{"indicators":["example.com"]},"count":1,"truncated":false,"results":[{"key":"example.com","key_type":"domain","type":"REPUTATION","first_seen":null,"last_seen":null,"score":80,"verdict":"malicious","reasons":["Kit"],"informational":{},"annotations":[{"description":null,"key":null,"key_type":null,"value":null,"value_type":null,"category":"phishing","risk_cat":null,"title":"Kit"}]}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/reputation/quick/example.com -> 200
+
+# subdomains accepts a *. prefix (stripped); --annotate sends annotate=intel
+$ validin subdomains '*.example.com' --annotate -o list
+[stdout]
+a.example.com
+b.example.com
+[exit 0]
+[requests]
+GET /api/axon/domain/subdomains/example.com?limit=100&annotate=intel -> 200
+
+# lookalikes: repeated --exclude values are joined for the API; the envelope keeps them as given
+$ validin lookalikes acme.com --exclude a.com,b.com --exclude c.com
+[stdout]
+{"command":"lookalikes","query":{"target":"acme.com","limit":100,"exclude":["a.com,b.com","c.com"]},"count":1,"truncated":false,"results":[{"key":"acrne.com","key_type":"domain","type":"LOOKALIKE","first_seen":null,"last_seen":null,"keyword":"acme","match":"acrne","similarity":1,"registrar":null,"registered":null,"recent_dns":{},"types":[]}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/lookalike/domain/acme.com?exclude=a.com,b.com,c.com&limit=100 -> 200

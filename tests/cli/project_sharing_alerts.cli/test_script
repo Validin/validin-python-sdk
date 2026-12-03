@@ -1,0 +1,28 @@
+# alert-prefs --set SOURCE=TYPES (repeatable); one row per source comes back
+validin project alert-prefs 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --set dns=A,NS --set subdomains=new
+# a --set without "=" is a usage error
+validin project alert-prefs 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --set dnsA
+# --clear sends empty preferences
+validin project alert-prefs 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --clear
+# delete-alerts reads alert row ids from stdin; a non-numeric id is a usage error
+printf '42\n43\n' | validin project delete-alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -
+validin project delete-alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d abc
+# unalert stops alerting on an indicator and reports how many were removed
+validin project unalert 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example
+# share defaults to view permission without alerts
+validin project share 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a@example.com
+# unshare needs exactly one of --user / --leave
+validin project unshare 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+validin project unshare 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --user 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f --leave
+validin project unshare 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --leave
+# permission sets a member's edit level; members lists them
+validin project permission 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f view
+validin project members 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+# resource-delete checks which URLs exist first: missing ones are marked not_found
+validin project resource-delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d https://a.example https://b.example
+# when none of the URLs are in the project, no delete request is sent
+validin project resource-delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d https://c.example
+# resources list; time becomes an ISO date
+validin project resources 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+# a project permission 403 ("Not authorized") is forbidden, exit 1, not an auth failure
+validin project resource-add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d https://a.example

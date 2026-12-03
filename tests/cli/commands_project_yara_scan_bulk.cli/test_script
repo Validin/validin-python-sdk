@@ -1,0 +1,2 @@
+# `validin commands` lists every project, yara, scan and bulk subcommand (filtered to those groups)
+validin commands -o list | grep -E '^(project|yara|scan|bulk) '

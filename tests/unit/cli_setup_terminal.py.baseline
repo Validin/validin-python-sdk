@@ -1,0 +1,6 @@
+# in a terminal, setup hands off to the onboarding flow and exits 0
+exit: 0
+run_setup called:
+  [
+    true
+  ]

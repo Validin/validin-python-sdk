@@ -1,0 +1,10 @@
+[
+  {"request": "GET /api/axon/hash/content/html/sha1/0123456789abcdef0123456789abcdef01234567", "times": 1,
+   "body": {"hash": "0123456789abcdef0123456789abcdef01234567", "result": "PGh0bWw+PHRpdGxlPkxvZ2luPC90aXRsZT48L2h0bWw+", "resources": []}},
+  {"request": "GET /api/axon/hash/content/html/sha1/0123456789abcdef0123456789abcdef01234567", "times": 1,
+   "body": {"hash": "0123456789abcdef0123456789abcdef01234567", "result": "PHA+eDwvcD4="}},
+  {"request": "GET /api/axon/hash/content/html/sha1/0123456789abcdef0123456789abcdef01234567", "times": 1,
+   "body": {"hash": "0123456789abcdef0123456789abcdef01234567", "result": ""}},
+  {"request": "GET /api/axon/hash/content/html/sha1/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "status": 404, "body": {"error": "Not Found"}}
+]

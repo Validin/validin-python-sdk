@@ -1,0 +1,10 @@
+{
+ "crawl_id": "0123456789abcd",
+ "url": "http://evil.example:8000/",
+ "host": "evil.example",
+ "ip": "203.0.113.7",
+ "port": 8000,
+ "num_dirs": 2,
+ "num_files": 14,
+ "started_at": "2026-11-01T12:00:00Z"
+}

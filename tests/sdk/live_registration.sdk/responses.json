@@ -1,0 +1,32 @@
+[
+  {"request": "GET /api/axon/domain/registration/live/example.com", "query": {"normalize": "true"},
+   "body": {"query_key": "example.com", "records": [
+     {"domain": "example.com",
+      "registrar": ["RESERVED-Internet Assigned Numbers Authority"],
+      "nameservers": ["a.iana-servers.net", "b.iana-servers.net"],
+      "registered": ["1995-08-14T04:00:00Z"],
+      "expires": ["2026-08-13T04:00:00Z"],
+      "deletion": ["2027-01-01T00:00:00Z"],
+      "source": "rdap"}]}},
+  {"request": "GET /api/axon/domain/registration/live/example.com", "query": {"mode": "rdap", "normalize": "false"},
+   "body": {"query_key": "example.com", "records": [
+     {"key": "example.com", "type": "domain",
+      "link": "https://rdap.verisign.com/com/v1/domain/example.com",
+      "response": "HTTP/1.1 200 OK", "status": 200, "date": "20260101T000000Z",
+      "rdap": {"ldhName": "example.com", "secureDNS": {"delegationSigned": false}}}]}},
+  {"request": "GET /api/axon/domain/registration/live/example.com", "query": {"mode": "whois", "normalize": "false"},
+   "body": {"query_key": "example.com", "records": [
+     {"key": "example.com", "type": "dom", "response": "WHOIS 200 OK", "status": 0, "date": "20260101T000000Z",
+      "whois": "Domain Name: EXAMPLE.COM\nRegistrar: RESERVED-Internet Assigned Numbers Authority"}]}},
+  {"request": "GET /api/axon/ip/registration/live/8.8.8.8", "query": {"normalize": "false"},
+   "body": {"query_key": "8.8.8.8", "records": [{"key": "8.8.8.8", "type": "ip4", "rdap": {"handle": "NET-8-8-8-0-1"}}]}},
+  {"request": "GET /api/axon/ip/registration/live/8.8.8.0/24", "query": {"normalize": "false"},
+   "body": {"query_key": "8.8.8.0/24", "records": [{"key": "8.8.8.0/24", "type": "ip4", "rdap": {"handle": "NET-8-8-8-0-1"}}]}},
+  {"request": "GET /api/axon/ip/registration/live/8.8.8.8", "query": {"normalize": "true"},
+   "body": {"records": [
+     {"domain": "example.com", "registrar": ["RESERVED-Internet Assigned Numbers Authority"],
+      "nameservers": ["a.iana-servers.net"], "source": "rdap"}]}},
+  {"request": "GET /api/axon/domain/registration/live/uncached.com", "status": 403,
+   "body": {"query_key": "uncached.com",
+            "error": "Live Registration Scanning is currently unavailable. Please try again later"}}
+]

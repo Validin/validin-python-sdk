@@ -1,0 +1,94 @@
+[stdout]
+# yara_rules returns YaraRule objects; latest_version is the highest version
+is a YaraRule: true
+latest_version: 1
+
+# get_yara_rule reads name and project from the newest version
+name, project_id, tracked, latest_version:
+  [
+    "phish_kit",
+    "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    true,
+    1
+  ]
+
+# add_yara_rule posts the source and returns the rule id
+add_yara_rule: 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a
+
+# edit_yara_rule first fetches the rule, then defaults version to the latest (2) and name from the source
+edit_yara_rule: 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a
+
+# retrohunt, track, untrack and cancel
+run_yara_retrohunt:
+  {
+    "status": "success"
+  }
+track_yara_rule (default sources):
+  {
+    "status": "success"
+  }
+untrack_yara_rule:
+  {
+    "status": "success"
+  }
+cancel_yara_retrohunt:
+  {
+    "status": "success"
+  }
+
+# retrohunt arguments out of range are refused before any request
+run_yara_retrohunt {'lookback_hours': 0}: raised ValueError: lookback_hours must be between 1 and 168
+run_yara_retrohunt {'lookback_hours': 169}: raised ValueError: lookback_hours must be between 1 and 168
+run_yara_retrohunt {'notification': 'page'}: raised ValueError: notification must be drawn from none, alert, alert_and_email; got page
+run_yara_retrohunt {'sources': ['dns']}: raised ValueError: sources must be drawn from virtual_host, ip4; got dns
+
+# an explicit page sends 'pagesize' (not page_size)
+matches: 0
+
+# auto-paging sorts by match_time asc and stops when has_more is false, even after a full 1000-match page
+matches: 1000
+
+# auto-paging follows has_more to the next page
+matches: 1005
+[exit 0]
+
+== REQUESTS ==
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/add -> 200
+  {
+    "source_text": "rule phish_kit {\n  strings:\n    $a = \"login\"\n  condition:\n    $a\n}"
+  }
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/edit -> 200
+  {
+    "name": "phish_kit",
+    "rule_id": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a",
+    "source_text": "rule phish_kit {\n  strings:\n    $a = \"login\"\n  condition:\n    $a\n}",
+    "version": 2
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/1/schedule -> 200
+  {
+    "lookback_hours": 24,
+    "notification": "none",
+    "sources": [
+      "ip4"
+    ]
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/1/track -> 200
+  {
+    "sources": [
+      "virtual_host",
+      "ip4"
+    ]
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/untrack -> 200
+  {}
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/cancel -> 200
+  {
+    "run_id": "run-1"
+  }
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/matches?page=0&pagesize=50 -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/matches?page=0&pagesize=1000&sort_by=match_time&sort_order=asc -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/matches?page=0&pagesize=1000&sort_by=match_time&sort_order=asc -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/matches?page=1&pagesize=1000&sort_by=match_time&sort_order=asc -> 200

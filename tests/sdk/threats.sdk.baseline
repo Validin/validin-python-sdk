@@ -1,0 +1,194 @@
+[stdout]
+# every named threat; /threat/names calls the reference count "references"
+keys:
+  [
+    "example_rat",
+    "example_group",
+    "onion_domains"
+  ]
+first row:
+  {
+    "activity": {},
+    "activity_period": null,
+    "aliases": [
+      "exrat",
+      "example-rat"
+    ],
+    "category": "malware",
+    "description_references": [],
+    "first_seen": null,
+    "indicator_counts": {
+      "dom": 400,
+      "ip4": 80,
+      "ip6": 0,
+      "raw": 6
+    },
+    "key": "example_rat",
+    "key_type": "threat_key",
+    "last_seen": "2026-11-06T16:06:55+00:00",
+    "last_updated": "2026-11-06T16:06:55+00:00",
+    "mitre_ttps": [],
+    "name": null,
+    "references_count": 84,
+    "threat_key": "example_rat",
+    "total_indicators": 486,
+    "type": "THREAT_GROUP"
+  }
+count: 3
+
+# the category filter is applied here; names are checked first
+malware:
+  [
+    "example_rat"
+  ]
+two:
+  [
+    "example_group",
+    "onion_domains"
+  ]
+bad category: raised ValueError: category must be drawn from malicious, malware, suspicious; got evil
+categories:
+  [
+    "malicious",
+    "malware",
+    "suspicious"
+  ]
+
+# a summary: keys are lower-cased; activity keys are period starts in date order
+class: ThreatGroup
+dict:
+  {
+    "activity": {
+      "2026-11-05T00:00:00+00:00": 5,
+      "2026-11-06T00:00:00+00:00": 3
+    },
+    "activity_period": "day",
+    "aliases": [
+      "exrat",
+      "example-rat"
+    ],
+    "category": "malware",
+    "description_references": [
+      "https://blog.example.org/example-rat"
+    ],
+    "first_seen": null,
+    "indicator_counts": {
+      "dom": 400,
+      "ip4": 80,
+      "ip6": 0,
+      "raw": 6
+    },
+    "key": "example_rat",
+    "key_type": "threat_key",
+    "last_seen": "2026-11-06T16:06:55+00:00",
+    "last_updated": "2026-11-06T16:06:55+00:00",
+    "mitre_ttps": [
+      "T1071"
+    ],
+    "name": "Example RAT",
+    "references_count": 84,
+    "threat_key": "example_rat",
+    "total_indicators": 486,
+    "type": "THREAT_GROUP"
+  }
+activity dates:
+  [
+    "2026-11-05",
+    "2026-11-06"
+  ]
+
+# indicators are typed from key_type; an unknown value falls back to string
+typed:
+  [
+    [
+      "domain",
+      "c2.example.net"
+    ],
+    [
+      "ip",
+      "203.0.113.50"
+    ],
+    [
+      "string",
+      "not a typed value"
+    ]
+  ]
+row:
+  {
+    "date_added": "2019-03-15T15:09:45+00:00",
+    "first_seen": "2019-03-15T15:09:45+00:00",
+    "key": "c2.example.net",
+    "key_type": "domain",
+    "last_seen": "2019-03-15T15:09:45+00:00",
+    "threat_key": "example_rat",
+    "type": "THREAT_INDICATOR"
+  }
+values:
+  [
+    "c2.example.net",
+    "203.0.113.50",
+    "not a typed value"
+  ]
+
+# reports: the url is ref, else link
+urls:
+  [
+    "https://blog.example.org/example-rat",
+    "https://feeds.example.org/sample/1"
+  ]
+row:
+  {
+    "date": "2026-09-21T09:00:15+00:00",
+    "display_key": "sample/1",
+    "first_seen": "2026-09-21T09:00:15+00:00",
+    "key": "https://feeds.example.org/sample/1",
+    "key_type": "url",
+    "last_seen": "2026-09-21T09:00:15+00:00",
+    "source": "Example Feed",
+    "threat_key": "example_rat",
+    "type": "THREAT_REPORT",
+    "url": "https://feeds.example.org/sample/1"
+  }
+
+# an unknown key: the portal says 403, the SDK says not_found (not an auth failure)
+error:
+  [
+    "ApiError",
+    "not_found",
+    403,
+    "Threat key not found"
+  ]
+empty key: raised ValueError: threat_key must not be empty
+
+# a list of keys runs in bulk; the unknown one is an error, the rest still return
+counts:
+  [
+    3
+  ]
+errors:
+  [
+    {
+      "code": "not_found",
+      "indicator": "no_such_threat",
+      "message": "Threat key not found",
+      "status": 403
+    }
+  ]
+classes:
+  [
+    "ThreatGroup",
+    "ThreatIndicator",
+    "ThreatReport"
+  ]
+[exit 0]
+
+== REQUESTS ==
+GET /api/threat/names -> 200
+GET /api/threat/names -> 200
+GET /api/threat/names -> 200
+GET /api/threat/group/example_rat/summary -> 200
+GET /api/threat/group/example_rat/indicators -> 200
+GET /api/threat/group/example_rat/reports -> 200
+GET /api/threat/group/no_such_threat/summary -> 403
+GET /api/threat/group/example_rat/indicators -> 200
+GET /api/threat/group/no_such_threat/indicators -> 403

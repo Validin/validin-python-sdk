@@ -1,0 +1,19 @@
+[
+  {"request": "POST /api/project/*/alerts/preferences", "times": 1,
+   "body": {"alert_preferences": {"dns": ["A", "NS"], "subdomains": ["new"]}}},
+  {"request": "POST /api/project/*/alerts/preferences", "body": {"alert_preferences": {}}},
+  {"request": "POST /api/project/*/alerts/delete", "body": {"deleted": 2}},
+  {"request": "POST /api/project/*/indicators/alerts/remove", "body": {"removed": 1}},
+  {"request": "POST /api/project/*/share", "body": {"shared": 1}},
+  {"request": "POST /api/project/*/unshare", "body": {"user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f", "edit": "view"}},
+  {"request": "POST /api/project/*/permissions",
+   "body": {"user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f", "permissions": {"edit": "view"}}},
+  {"request": "GET /api/project/*/resources", "times": 1, "body": {"resources": [{"url": "https://a.example"}]}},
+  {"request": "GET /api/project/*/resources",
+   "body": {"resources": [{"url": "https://a.example", "note": "n", "added_by": "Jane", "time": 1735689600}]}},
+  {"request": "POST /api/project/*/resources/delete", "body": {"deleted": 1}},
+  {"request": "POST /api/project/*/resources/add", "status": 403, "body": {"error": "Not authorized"}},
+  {"request": "GET /api/project/*",
+   "body": {"project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},
+            "members": [{"user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f", "name": "Jane", "edit": "view", "alert": false}]}}
+]

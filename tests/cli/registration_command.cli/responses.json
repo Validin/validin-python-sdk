@@ -1,0 +1,8 @@
+[
+  {"request": "GET /api/axon/string/registration/history2/REGISTRANT_EMAIL", "query": {"string": "admin@example.com"}, "body": {"query_key": "admin@example.com", "status": "finished", "records_returned": 2, "limited": false, "records": {"registrant_email": [{"found": true, "date": "2026-12-02", "registrar": ["Example Registrar"], "key": "shop.example"}, {"found": true, "date": "2026-11-20", "registrar": ["Example Registrar"], "key": "login.example"}]}}},
+  {"request": "GET /api/axon/string/registration/history2/NOT_A_FIELD", "body": {"records": {}}},
+  {"request": "GET /api/axon/domain/registration/history/example.com", "body": {"records": {"REGISTRATION": [{"key": "example.com", "first_seen": 1727740800, "last_seen": 1731456000, "value": {"domain": "example.com", "registrar": ["IANA"], "registered": ["1995-08-14T04:00:00Z"], "expires": ["2026-08-13T04:00:00Z"], "nameservers": ["a.iana-servers.net", "b.iana-servers.net"]}}]}}},
+  {"request": "GET /api/axon/domain/registration/history/flat.example", "body": {"records": {"registration": [{"key": "flat.example", "key_type": "dom", "domain": "flat.example", "date": "2026-11-10", "registrar": ["IANA"], "registered": ["1995-08-14T04:00:00Z"], "expires": ["2026-08-13T04:00:00Z", "2026-08-13T04:00:00Z"], "nameservers": ["a.iana-servers.net", "b.iana-servers.net"]}]}}},
+  {"request": "GET /api/axon/string/registration/history2", "body": {"records": {}}},
+  {"request": "GET /api/axon/domain/registration/live/example.com", "body": {"records": [{"domain": "example.com", "registrar": ["IANA"], "date": "20261114T000000Z"}]}}
+]

@@ -1,0 +1,47 @@
+# inferred type of each value
+'example.com'                            domain
+'EXAMPLE.COM'                            domain
+'example.com.'                           domain
+'_dmarc.example.com'                     domain
+'s1._domainkey.example.com'              domain
+'_sip._tcp.example.com'                  domain
+'foo_bar.example.com'                    domain
+'co.uk'                                  domain
+'пример.рф'                              domain
+'xn--e1afmkfd.xn--p1ai'                  domain
+'1.2.3.4'                                ip
+'2001:db8::1'                            ip
+'10.0.0.0/8'                             cidr
+'v=spf1 -all'                            string
+'user@example.com'                       string
+'notadomain_!!'                          string
+'exa mple.com'                           string
+'1.2.3.4/33'                             string
+'...'                                    string
+'MarkMonitor'                            string
+'example'                                string
+'_k2n1y4vw3qtb4skdx9e7dxt97qrmmq9'       string
+'foo_bar.example.co_m'                   string
+'foo.bar_baz.com'                        string
+'example.c'                              string
+'example.1com'                           string
+'a.b.c0m'                                string
+'-a.com'                                 string
+'a..com'                                 string
+'-'                                      string
+'/regex/'                                string
+'a/b'                                    string
+'10/8'                                   string
+'example.com/path'                       string
+
+# normalized value
+'203.0.113.0/24'                         cidr 203.0.113.0/24
+'203.0.113.77/24'                        cidr 203.0.113.0/24
+'2001:db8::1/32'                         cidr 2001:db8::/32
+'_DMARC.Example.COM.'                    domain _dmarc.example.com
+'пример.рф'                              domain xn--e1afmkfd.xn--p1ai
+
+# CLI parsing: a hash where hashes are accepted, else a string; --as overrides the shape
+md5, hash accepted: hash
+md5, hash not accepted: string
+_dmarc.example.com --as string: string

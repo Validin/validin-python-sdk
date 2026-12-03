@@ -1,0 +1,8 @@
+[
+  {"request": "GET /api/axon/bulk/jobs",
+   "body": {"jobs": [{"job_id": "0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9", "name": "A", "status": "done",
+                      "create_time": 1735689600, "total_indicators": 2},
+                     {"job_id": "j2", "name": "B", "status": "running", "total_indicators": 5}]}},
+  {"request": "POST /api/axon/bulk/jobs/*/kill",
+   "body": {"job_id": "0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9", "killed": false, "status": "done"}}
+]

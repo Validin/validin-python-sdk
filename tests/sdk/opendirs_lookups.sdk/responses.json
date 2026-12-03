@@ -1,0 +1,149 @@
+[
+ {
+  "request": "GET /api/axon/domain/opendirs/evil.example",
+  "body": {
+   "status": "finished",
+   "records": {
+    "opendirs": [
+     {
+      "crawl_id": "0123456789abcd",
+      "url": "http://evil.example:8000/",
+      "origin": "http://evil.example:8000",
+      "path": "/",
+      "scheme": "http",
+      "host": "evil.example",
+      "ip": "203.0.113.7",
+      "port": 8000,
+      "server": "SimpleHTTP/0.6 Python/3.10",
+      "num_dirs": 2,
+      "num_files": 14,
+      "total_bytes": 123456,
+      "error": null,
+      "started_at": "2026-11-01T12:00:00Z",
+      "ended_at": "2026-11-01T12:05:00Z"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/ip/opendirs/203.0.113.7",
+  "query": {
+   "first_seen": "2026-10-01"
+  },
+  "body": {
+   "status": "finished",
+   "records": {
+    "opendirs": []
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/ip/opendirs/203.0.113.0/24",
+  "body": {
+   "status": "finished",
+   "records": {
+    "opendirs": []
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/ip/opendirs/203.0.113.7",
+  "body": {
+   "status": "finished",
+   "records": {
+    "opendirs": []
+   }
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/url",
+  "body": {
+   "status": "finished",
+   "records": {
+    "captures": [
+     {
+      "id": "0123456789abcd00a1",
+      "kind": "file",
+      "crawl_id": "0123456789abcd",
+      "fetched_at": "2026-11-01T12:01:00Z",
+      "size": 2048,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": null
+     }
+    ]
+   },
+   "limited": true
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/query",
+  "body": {
+   "status": "finished",
+   "records": {
+    "opendirs": [
+     {
+      "crawl_id": "0123456789abcd",
+      "url": "http://evil.example:8000/",
+      "origin": "http://evil.example:8000",
+      "path": "/",
+      "scheme": "http",
+      "host": "evil.example",
+      "ip": "203.0.113.7",
+      "port": 8000,
+      "server": "SimpleHTTP/0.6 Python/3.10",
+      "num_dirs": 2,
+      "num_files": 14,
+      "total_bytes": 123456,
+      "error": null,
+      "started_at": "2026-11-01T12:00:00Z",
+      "ended_at": "2026-11-01T12:05:00Z",
+      "matched_files": [
+       {
+        "file_id": "0123456789abcd00a1",
+        "crawl_id": "0123456789abcd",
+        "parent_id": "0123456789abcd0000",
+        "path": "/payload.exe",
+        "filename": "payload.exe",
+        "url": "http://evil.example:8000/payload.exe",
+        "size": 2048,
+        "captured_bytes": 2048,
+        "mime_type": "application/x-dosexec",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fetched_at": "2026-11-01T12:01:00Z"
+       }
+      ],
+      "matched_files_total": 1
+     }
+    ]
+   },
+   "timed_out": true
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/file/hash/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "body": {
+   "status": "finished",
+   "records": {
+    "files": [
+     {
+      "file_id": "0123456789abcd00a1",
+      "crawl_id": "0123456789abcd",
+      "parent_id": "0123456789abcd0000",
+      "path": "/payload.exe",
+      "filename": "payload.exe",
+      "url": "http://evil.example:8000/payload.exe",
+      "size": 2048,
+      "captured_bytes": 2048,
+      "mime_type": "application/x-dosexec",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fetched_at": "2026-11-01T12:01:00Z",
+      "host": "evil.example",
+      "ip": "203.0.113.7",
+      "port": 8000
+     }
+    ]
+   }
+  }
+ }
+]

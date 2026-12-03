@@ -1,0 +1,28 @@
+[
+  {"request": "GET /api/ping", "body": {"status": "OK"}},
+  {"request": "GET /api/profile/usage", "body": {"usage": {}, "remaining": {"daily": 1}, "query_opts": {}}},
+
+  {"request": "GET /api/axon/domain/subdomains/example.com",
+   "body": {"query_key": "example.com", "records": {"subdomains": [
+     {"value": "a.example.com"}, {"value": "b.example.com", "value_intel": {"annotations": []}}]}}},
+  {"request": "GET /api/axon/domain/subdomains/*", "body": {"status": "success"}},
+
+  {"request": "GET /api/axon/domain/reputation/quick/example.com", "body": {"score": 5, "verdict": "benign"}},
+
+  {"request": "GET /api/axon/domain/dns/history/env-a.com",
+   "body": {"records": {"A": [{"key": "env-a.com", "value": "1.1.1.1"}]}, "limited": true}},
+  {"request": "GET /api/axon/domain/dns/history/env-b.com", "status": 404, "body": {"error": "Not Found"}},
+
+  {"request": "GET /api/axon/domain/dns/history/throttled.com", "status": 429, "body": {"error": "stop"}},
+
+  {"request": "GET /api/axon/domain/certificates/a.com",
+   "body": {"records": {"CT": [{"key": "a.com", "value": {"common_name": "a.com"}}]}}},
+  {"request": "GET /api/axon/domain/certificates/b.com", "status": 404, "body": {"error": "Not Found"}},
+
+  {"request": "GET /api/axon/hash/content/*/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "body": {"hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "result": ""}},
+  {"request": "GET /api/axon/hash/content/*/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "status": 404, "body": {"error": "gone"}},
+
+  {"request": "GET /api/axon/opendirs/file/hash/*", "body": {"status": "success"}},
+
+  {"request": "GET /api/lookalike/domain/acme.com", "body": {"records": [{"key": "a.com"}], "count": 1, "limited": true}}
+]

@@ -1,0 +1,56 @@
+[
+ {
+  "request": "GET /api/profile/usage/daily",
+  "body": {
+   "quota": {
+    "daily": 100,
+    "monthly": 1000
+   },
+   "remaining": {
+    "daily": 96,
+    "monthly": 958,
+    "next_daily_reset": 1735689600
+   },
+   "total_usage": {
+    "daily": 54,
+    "monthly": 92
+   },
+   "usage": {
+    "20250101": {}
+   }
+  }
+ },
+ {
+  "request": "GET /api/profile/usage",
+  "body": {
+   "usage": {
+    "yara-live-r1": {
+     "daily": 5,
+     "monthly": 5
+    },
+    "/api/b": {
+     "daily": 1,
+     "monthly": 2
+    },
+    "alerts-p1": {
+     "daily": 0,
+     "monthly": 0
+    },
+    "/api/a": {
+     "daily": 0,
+     "monthly": 3
+    }
+   },
+   "remaining": {
+    "daily": 96,
+    "monthly": 958
+   }
+  }
+ },
+ {
+  "request": "GET /api/ping",
+  "body": {
+   "status": "success"
+  }
+ }
+]

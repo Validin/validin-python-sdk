@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Open directory browsing: documents by id or model, and directory entries with paging."""
+
+import json
+
+from harness import attempt, show
+from validin import Client, OpenDirCrawl, OpenDirDirectory, OpenDirEntry, OpenDirFile
+
+CRAWL_ID = "0123456789abcd"
+DIR_ID = CRAWL_ID + "0000"
+FILE_ID = CRAWL_ID + "00a1"
+client = Client()
+
+print("# get_open_directory returns a model chosen by the reply's object_type")
+for doc_id in [CRAWL_ID, DIR_ID, FILE_ID]:
+    doc = client.get_open_directory(doc_id)
+    show(doc_id, type(doc).__name__)
+
+print()
+print("# a model resolves to its own id: a directory to the directory, not its parent crawl")
+show("directory", type(client.get_open_directory(OpenDirDirectory.from_api({"id": DIR_ID, "crawl_id": CRAWL_ID}))).__name__)
+with open("crawl.json") as f:
+    show("crawl", type(client.get_open_directory(OpenDirCrawl.from_api(json.load(f)))).__name__)
+
+print()
+print("# a malformed id is refused before any request")
+attempt("get_open_directory('xyz')", lambda: client.get_open_directory("xyz"))
+
+print()
+print("# one page of entries: sort, order, type, page and pagesize are sent")
+results = client.open_directory_entries(CRAWL_ID, page=0, page_size=50, entry_type="dir", sort="size", order="desc")
+entry = results[0]
+show("is an OpenDirEntry", isinstance(entry, OpenDirEntry))
+show("is_dir, item_count", [entry.is_dir, entry.item_count])
+
+print()
+print("# without a page, entries are fetched page by page until 'total' is reached; recursive is sent")
+results = client.open_directory_entries(DIR_ID, recursive=True, page_size=2)
+show("count", len(results))
+show("limited", results.limited)
+show("total", results.metadata["total"])
+
+print()
+print("# an empty directory takes one request")
+show("count", len(client.open_directory_entries(DIR_ID)))
+
+print()
+print("# bad sort, order or entry type is refused before any request")
+for kwargs in [{"sort": "date"}, {"order": "up"}, {"entry_type": "link"}]:
+    attempt(f"open_directory_entries {kwargs}", lambda: client.open_directory_entries(DIR_ID, **kwargs))

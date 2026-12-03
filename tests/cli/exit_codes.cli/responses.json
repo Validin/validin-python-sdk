@@ -1,0 +1,11 @@
+[
+  {"request": "GET /api/axon/domain/dns/history/example.com",
+   "body": {"records": {"A": [{"key": "example.com", "value": "93.184.215.14", "value_type": "ip4",
+                               "first_seen": 1727740800, "last_seen": 1731456000}]}}},
+  {"request": "GET /api/axon/domain/dns/history/bad.example", "status": 403, "body": {"error": "Not a valid domain"}},
+  {"request": "GET /api/axon/domain/dns/history/missing.example", "status": 404, "body": {"error": "Not Found"}},
+  {"request": "GET /api/axon/domain/dns/history/empty.example", "body": {"records": {}}},
+  {"request": "GET /api/axon/domain/dns/history/locked.example", "status": 401, "body": {"error": "bad key"}},
+  {"request": "GET /api/axon/domain/dns/history/busy.example", "status": 429, "body": {"error": "slow down"}},
+  {"request": "GET /api/axon/domain/reputation/quick/example.com", "body": {"score": 1, "verdict": "benign"}}
+]

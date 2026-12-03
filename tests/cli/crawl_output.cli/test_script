@@ -1,0 +1,10 @@
+# a hash search: the _DOC_ID suffix is stripped from the type, and the response drops its numeric "type"
+validin crawl fc742437c62fa1e248680e0035bafbc55923423b
+# the table always shows host, ip, port and response line after the key
+validin crawl a.example -o table
+# --first-seen/--last-seen are sent as a date window
+validin crawl a.example --first-seen 2026-11-01 --last-seen 2026-11-15
+# --lookback with --first-seen or --last-seen is a usage error (exit 2, no request), on every command with both
+validin crawl a.example --lookback 7 --first-seen 2026-11-01
+validin crawl a.example --lookback 7 --first-seen 2026-11-01 --last-seen 2026-11-15
+validin dns a.example --lookback 7 --last-seen 2026-11-15 -o table

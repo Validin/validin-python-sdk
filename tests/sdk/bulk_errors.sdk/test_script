@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Bulk queries and API errors: per-indicator failures, retries, fatal statuses, error bodies."""
+
+from harness import attempt, show
+from validin import Client, _clock
+
+client = Client()  # default retries and backoff; the runner's fake clock makes the waits instant
+
+print("# 404 and 403 are recorded per indicator; the others still return")
+results = client.dns_history(["a.com", "b.com", "c.com"])
+show("records", len(results.aggregate()))
+show("errors", results.errors)
+show("requested", results.metadata["requested"])
+
+print()
+print("# a 503 is retried (twice by default) and the third try succeeds")
+results = client.dns_history(["flaky.com"])
+show("records", len(results.aggregate()))
+show("errors", results.errors)
+
+print()
+print("# backoff doubles between retries: 0.5 s, then 1 s (it already exceeds the 0.2 s rate-limit gap)")
+start = _clock.monotonic()
+client.dns_history(["flaky2.com"])
+show("seconds waited", round(_clock.monotonic() - start, 3))
+
+print()
+print("# a 401 stops the whole bulk query")
+attempt("bulk with a 401", lambda: client.dns_history(["locked.com", "a.com"]))
+
+print()
+print("# the portal's JSON error message is extracted; other bodies are kept as they are")
+attempt("subdomains 403", lambda: client.subdomains("example.com"))
+attempt("subdomains 502", lambda: client.subdomains("gateway.com"))

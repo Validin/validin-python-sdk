@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Project indicators, tags and notes; project scans; alert dates."""
+
+from datetime import date
+
+from harness import attempt, show
+from validin import Client, Indicator, IndicatorType, ProjectIndicator
+
+PID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+client = Client()
+
+print("# project_indicators parses keys, tags, alert and note")
+results = client.project_indicators(PID)
+first, second = results
+show("is a ProjectIndicator", isinstance(first, ProjectIndicator))
+show("first key is the domain indicator", first.key == Indicator("evil.example", IndicatorType.DOMAIN))
+show("first tags, alert, note", [first.tags, first.alert, first.note])
+show("second key type", second.key.type)
+show("keys_str", results.keys_str)
+
+print()
+print("# add_to_project groups by key type (dom/ip4/ip6/raw), dropping duplicates")
+attempt("add_to_project", lambda: client.add_to_project(
+    PID, ["evil.example", "203.0.113.7", "2001:db8::1", "evil.example", "some text"],
+    tags=["suspected"], note="from hunt"))
+
+print()
+print("# a CIDR, or a tag outside the portal's list, is refused before any request")
+attempt("add a CIDR", lambda: client.add_to_project(PID, "203.0.113.0/24"))
+attempt("add with tag 'malicious'", lambda: client.add_to_project(PID, "evil.example", tags=["malicious"]))
+
+print()
+print("# remove_from_project sends the grouped types")
+attempt("remove_from_project", lambda: client.remove_from_project(PID, "evil.example"))
+
+print()
+print("# tag and note actions send the key with its project type")
+attempt("add_indicator_tags", lambda: client.add_indicator_tags(PID, "203.0.113.7", "confirmed"))
+attempt("remove_indicator_tags", lambda: client.remove_indicator_tags(PID, "evil.example", ["confirmed"]))
+indicator = ProjectIndicator.from_api({"key": "abc", "key_type": "hash"})
+attempt("set_indicator_note on a ProjectIndicator", lambda: client.set_indicator_note(PID, indicator, "seen in kit"))
+
+print()
+print("# scans: list, add and remove")
+show("project_scans", client.project_scans(PID))
+attempt("add_scan_to_project", lambda: client.add_scan_to_project(PID, "s1"))
+attempt("remove_scan_from_project", lambda: client.remove_scan_from_project(PID, "s1"))
+
+print()
+print("# alert days given as 2026-11-14, 20261114 or a date all request /alerts/20261114")
+for day in ["2026-11-14", "20261114", date(2026, 11, 14)]:
+    attempt(f"project_alerts({day!r})", lambda: client.project_alerts(PID, day))
+
+print()
+print("# alert dates, and the latest alerts")
+show("project_alert_dates", client.project_alert_dates(PID))
+attempt("latest_project_alerts", lambda: client.latest_project_alerts(PID))

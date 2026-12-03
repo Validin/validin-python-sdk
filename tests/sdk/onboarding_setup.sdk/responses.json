@@ -1,0 +1,11 @@
+[
+  {"request": "GET /ok/api/profile/usage", "body": {"usage": []}},
+  {"request": "GET /reject/api/profile/usage", "status": 401, "body": {"error": "Invalid API key"}},
+  {"request": "GET /forbid/api/profile/usage", "status": 403, "body": {"error": "Forbidden"}},
+  {"request": "GET /notvalidin/api/profile/usage", "status": 404, "body": {"error": "Not found"}},
+  {"request": "GET /busy/api/profile/usage", "status": 429, "body": {"error": "Too many requests"}},
+  {"request": "GET /broken/api/profile/usage", "status": 500, "body": {"error": "boom"}},
+  {"request": "GET /html/api/profile/usage", "text": "<html>not an API</html>"},
+  {"request": "GET /flaky/api/profile/usage", "times": 1, "status": 401, "body": {"error": "Invalid API key"}},
+  {"request": "GET /flaky/api/profile/usage", "body": {"usage": []}}
+]

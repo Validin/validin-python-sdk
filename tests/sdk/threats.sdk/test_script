@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Threat groups: the names list and its category filter, a group summary (activity, aliases,
+counts), indicators typed from key_type, reports (ref or link), key normalization, bulk and
+the portal's 403 "Threat key not found" as not_found. Shapes trimmed from live answers."""
+
+from harness import attempt, show
+from validin import Client, THREAT_CATEGORIES, ThreatGroup, ThreatIndicator, ThreatReport
+from validin.errors import ApiError
+
+client = Client()
+
+print("# every named threat; /threat/names calls the reference count \"references\"")
+results = client.threat_names()
+show("keys", results.keys)
+show("first row", results.to_rows()[0])
+show("count", results.metadata["count"])
+
+print()
+print("# the category filter is applied here; names are checked first")
+show("malware", client.threat_names(category="malware").keys)
+show("two", client.threat_names(category=["Malicious", "suspicious"]).keys)
+attempt("bad category", lambda: client.threat_names(category="evil"))
+show("categories", THREAT_CATEGORIES)
+
+print()
+print("# a summary: keys are lower-cased; activity keys are period starts in date order")
+group = client.threat_group("  Example_RAT ")
+show("class", type(group).__name__)
+show("dict", group.to_dict())
+show("activity dates", [d.date().isoformat() for d in group.activity])
+
+print()
+print("# indicators are typed from key_type; an unknown value falls back to string")
+results = client.threat_group_indicators("example_rat")
+show("typed", [(r.key.type.value, r.key.value) for r in results])
+show("row", results.to_rows()[0])
+show("values", [str(v) for v in results.values])
+
+print()
+print("# reports: the url is ref, else link")
+results = client.threat_group_reports("example_rat")
+show("urls", [r.url for r in results])
+show("row", results.to_rows()[1])
+
+print()
+print("# an unknown key: the portal says 403, the SDK says not_found (not an auth failure)")
+try:
+    client.threat_group("no_such_threat")
+except ApiError as exc:
+    show("error", [type(exc).__name__, exc.code, exc.status_code, exc.message])
+attempt("empty key", lambda: client.threat_group("  "))
+
+print()
+print("# a list of keys runs in bulk; the unknown one is an error, the rest still return")
+results = client.threat_group_indicators(["example_rat", "no_such_threat"])
+show("counts", [len(r) for r in results])
+show("errors", results.errors)
+show("classes", sorted({ThreatGroup.__name__, ThreatIndicator.__name__, ThreatReport.__name__}))

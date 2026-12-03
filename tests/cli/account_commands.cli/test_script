@@ -1,0 +1,11 @@
+# usage counts only quota usage: 4 of today's 54 requests used the quota (96 of 100 remain);
+# the other 50 were YARA/alert meters, reported separately
+validin usage
+# usage --by-path reads the per-path endpoint: zero rows dropped, sorted by path, quota paths marked
+validin usage --by-path
+# ping reports settings; the key is masked to its last four characters and its source is env
+validin ping
+# version needs no API key and makes no request
+env -u VALIDIN_API_KEY validin version
+# setup refuses without a terminal (stdin here is not a TTY)
+validin setup

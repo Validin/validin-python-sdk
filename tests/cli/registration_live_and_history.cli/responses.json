@@ -1,0 +1,13 @@
+[
+  {"request": "GET /api/axon/ip/registration/live/*", "body_file": "live_ip.json"},
+  {"request": "GET /api/axon/domain/registration/live/*",
+   "body": {"records": [
+     {"date": "2026-12-02", "registrar": ["MarkMonitor Inc."], "nameservers": ["ns1.google.com"],
+      "source": "https://rdap.verisign.com/com/v1/domain/google.com"},
+     {"date": "2026-12-02", "registrar": ["Markmonitor Inc."], "nameservers": ["ns1.google.com"],
+      "source": "https://rdap.markmonitor.com/rdap/domain/GOOGLE.COM"}]}},
+  {"request": "GET /api/axon/domain/registration/history*",
+   "body": {"records": {"registration": [{"key": "example.com", "date": "2026-11-28",
+                                          "registrar": ["IANA"]}]}}},
+  {"request": "GET /api/axon/string/registration/history2", "body": {"records": {}}}
+]

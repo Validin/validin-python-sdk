@@ -1,0 +1,4 @@
+# `validin setup` needs a terminal on stdin and stdout; piped, it exits 2 with a hint and makes no request
+validin setup
+# nothing was written under $HOME
+ls -A "$HOME"

@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""registration_history(field=...): one registration field searched as text (history2/<FIELD>).
+Values are sent as typed even when they look like domains; result keys are the matching
+domains. Unknown field names warn and are sent anyway; the API answers them with nothing."""
+
+import warnings
+
+from harness import attempt, show
+from validin import REGISTRATION_FIELDS, Client, Indicator, IndicatorType
+from validin.registration import normalize_registration_field
+
+client = Client()
+
+print("# a field search: lower-case field names are upper-cased; keys are the matching domains")
+results = client.registration_history("admin@example.com", field="registrant_email")
+show("keys", [(r.key.type.value, r.key.value) for r in results])
+show("types", [r.type for r in results])
+show("query_key", results.query_key)
+
+print()
+print("# a value that looks like a domain is still searched as text")
+results = client.registration_history("example.org", field="REGISTRANT_ORG")
+show("keys", results.keys_str)
+attempt("an explicit IP indicator", lambda: client.registration_history(Indicator("203.0.113.7", IndicatorType.IP), field="REGISTRANT_ORG"))
+
+print()
+print("# field names: format is checked; unknown names warn and are sent")
+attempt("bad format", lambda: normalize_registration_field("registrant email"))
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    count = len(client.registration_history("x", field="not_a_field"))
+show("count", count)
+show("warnings", [str(w.message) for w in caught])
+show("known fields", [len(REGISTRATION_FIELDS), "REGISTRANT_EMAIL" in REGISTRATION_FIELDS, "REGISTRANT_ORG" in REGISTRATION_FIELDS])

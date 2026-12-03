@@ -1,0 +1,12 @@
+# Piped output defaults to one compact JSON envelope
+validin dns example.com --limit 10
+# Each output format
+validin dns example.com -o table
+validin dns example.com -o jsonl
+validin dns example.com -o csv
+validin dns example.com -o list
+validin dns example.com --json
+# Indicators from stdin: comments, blank lines and duplicates are dropped
+printf 'a.com\n# note\n\nb.com\na.com\n' | validin dns - -o list
+# --as forces a string search
+validin dns example.com --as string

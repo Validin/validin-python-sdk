@@ -1,0 +1,13 @@
+[
+  {"request": "POST /api/project/*/share", "body": {"status": "success", "shared": 2}},
+  {"request": "GET /api/project/*/alerts/preferences", "body": {"alert_preferences": null}},
+  {"request": "POST /api/project/*/alerts/preferences", "body": {"alert_preferences": {"dns": ["A", "NS"]}}},
+  {"request": "POST /api/project/*/indicators/alerts/remove", "body": {"removed": 1}},
+  {"request": "POST /api/project/*/alerts/delete", "body": {"deleted": 2}},
+  {"request": "POST /api/project/*/resources/delete", "body": {"deleted": 1}},
+  {"request": "GET /api/project/*", "times": 1,
+   "body": {"project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},
+            "members": [{"user_id": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f", "edit": "view"}]}},
+  {"request": "GET /api/project/*", "body": {"project": {"id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"}}},
+  {"request": "POST /api/project/*", "body": {"status": "success"}}
+]

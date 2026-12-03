@@ -1,0 +1,33 @@
+# `validin __complete [--shell S] -- WORD... CURRENT` is what the installed shell scripts call on <TAB>.
+# fish format (the default): value<TAB>description; descriptions come from the argparse help.
+# Top level: every command and group, aliases (e.g. enrich) included
+validin __complete --shell fish -- ''
+# A prefix narrows the list
+validin __complete --shell fish -- op
+# Subcommands of a group, with their descriptions
+validin __complete --shell fish -- opendirs l
+validin __complete --shell fish -- yara ''
+validin __complete --shell fish -- opendirs lookup
+# Options of the current command (--live, --mode, --raw, --output, --json, --api-key, ...)
+validin __complete --shell fish -- registration example.com --
+validin __complete --shell fish -- registration --mo
+# Option choices: after the flag, after a short flag, inline after `=`, and bash's `--output`, `=` split
+validin __complete --shell fish -- registration x --mode ''
+validin __complete --shell fish -- dns x -o js
+validin __complete --shell fish -- dns x --output=j
+validin __complete --shell fish -- dns x --output = j
+validin __complete --shell fish -- project add P --tag ''
+# An option's value is skipped while walking: "rdap" is --mode's value, "x" the indicator
+validin __complete --shell fish -- registration --mode rdap x --ra
+# Free positionals print nothing, so the shell script falls back to file names
+validin __complete --shell fish -- yara add ''
+validin __complete --shell fish -- dns exa
+# Shell formats: bash escapes spaces and drops descriptions; zsh uses value:desc; fish value<TAB>desc
+validin __complete --shell bash -- project add P --tag gr
+validin __complete --shell zsh -- project add P --tag gr
+validin __complete --shell fish -- project add P --tag gr
+validin __complete --shell bash -- sc
+validin __complete --shell zsh -- sc
+validin __complete --shell fish -- sc
+# The hidden entry point exits 0
+validin __complete --shell bash -- ver

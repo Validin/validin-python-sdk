@@ -1,0 +1,208 @@
+# list: one row per project, keyed by its id
+$ validin project list
+[stdout]
+{"command":"project list","query":{},"count":1,"truncated":false,"results":[{"key":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","key_type":"project_id","type":"PROJECT","first_seen":null,"last_seen":null,"id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","name":"Campaign X","description":null,"author":null,"created":"2025-01-01T00:00:00+00:00","last_modified":null,"visibility":null,"tlp":"AMBER","auto_alerts":null,"indicators_count":3,"yara_rules_count":1,"tags":[]}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/list -> 200
+
+# show fetches one project; the table shows id and name first
+$ validin project show 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -o table
+[stdout]
+KEY                                   NAME        TLP    INDICATORS_COUNT  YARA_RULES_COUNT
+9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d  Campaign X  AMBER  3                 1
+[stderr]
+1 result
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -> 200
+
+# create sends name and description, then sets the TLP with a follow-up edit; list output is the id
+$ validin project create "Campaign X" --description phish --tlp AMBER -o list
+[stdout]
+9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[exit 0]
+[requests]
+POST /api/project/add -> 200
+  {
+    "description": "phish",
+    "name": "Campaign X"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/edit -> 200
+  {
+    "tlp": "AMBER"
+  }
+
+# edit: "none" clears the TLP, --auto-alerts on enables auto alerts
+$ validin project edit 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --tlp none --auto-alerts on
+[stdout]
+{"command":"project edit","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","tlp":"none","auto_alerts":"on"},"count":1,"truncated":false,"results":[{"key":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","key_type":"project_id","type":"PROJECT","first_seen":null,"last_seen":null,"id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","name":"Campaign X","description":null,"author":null,"created":"2025-01-01T00:00:00+00:00","last_modified":null,"visibility":null,"tlp":"AMBER","auto_alerts":null,"indicators_count":3,"yara_rules_count":1,"tags":[]}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/edit -> 200
+  {
+    "auto_alerts": true,
+    "tlp": null
+  }
+
+# edit with nothing to change is a usage error; no request is made
+$ validin project edit 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Nothing to change.","hint":"Pass --name, --description, --tlp or --auto-alerts."}}
+[exit 2]
+[requests]
+(none)
+
+# delete needs --yes; without it nothing is sent
+$ validin project delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Deleting project 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d can't be undone.","hint":"Re-run with --yes to confirm."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin project delete 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --yes
+[stdout]
+{"command":"project delete","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","yes":true},"count":1,"truncated":false,"results":[{"key":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","key_type":"project_id","type":"PROJECT","first_seen":null,"last_seen":null,"action":"deleted"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/delete -> 200
+
+# indicators: --tag filters client-side; dom becomes key_type domain
+$ validin project indicators 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --tag confirmed
+[stdout]
+{"command":"project indicators","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","tag":["confirmed"]},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"PROJECT_INDICATOR","first_seen":null,"last_seen":null,"added_by":null,"added":null,"alert":true,"note":null,"tags":["confirmed"]}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators -> 200
+
+# add from stdin groups indicators by stored type and passes tag and note
+$ printf 'evil.example\n203.0.113.7\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' | validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d - --tag "ground truth" --note kit
+[stdout]
+{"command":"project add","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","indicators":["evil.example","203.0.113.7","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"note":"kit","tag":["ground truth"]},"count":3,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"PROJECT_INDICATOR","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"added","note":"kit","tags":["ground truth"]},{"key":"203.0.113.7","key_type":"ip","type":"PROJECT_INDICATOR","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"added","note":"kit","tags":["ground truth"]},{"key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","key_type":"hash","type":"PROJECT_INDICATOR","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"added","note":"kit","tags":["ground truth"]}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/add -> 200
+  {
+    "note": "kit",
+    "tags": [
+      "ground truth"
+    ],
+    "types": {
+      "dom": [
+        "evil.example"
+      ],
+      "hash": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "ip4": [
+        "203.0.113.7"
+      ]
+    }
+  }
+
+# CIDRs can't be added; an unknown tag is rejected by argparse; no request is made
+$ validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d 203.0.113.0/24
+[stderr]
+{"error":{"code":"unsupported_indicator","status":null,"message":"203.0.113.0/24: cidr indicators are not supported here (accepted: domain, ip, hash, string)"}}
+[exit 2]
+[requests]
+(none)
+
+$ validin project add 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example --tag nope
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"argument --tag: invalid choice: 'nope' (choose from 'ground truth', 'confirmed', 'unconfirmed', 'rejected', 'suspected', 'compromised')","hint":"Run `validin project add --help`."}}
+[exit 2]
+[requests]
+(none)
+
+# remove posts the indicator grouped by type
+$ validin project remove 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d evil.example
+[stdout]
+{"command":"project remove","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","indicators":["evil.example"]},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"PROJECT_INDICATOR","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"removed"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/delete -> 200
+  {
+    "types": {
+      "dom": [
+        "evil.example"
+      ]
+    }
+  }
+
+# update: a.com gets tag and note; b.com's tag fails (404) and is reported, exit 5
+$ validin project update 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a.com b.com --tag confirmed --note x
+[stdout]
+{"command":"project update","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","indicators":["a.com","b.com"],"tag":["confirmed"],"note":"x"},"count":1,"truncated":false,"results":[{"key":"a.com","key_type":"domain","type":"PROJECT_INDICATOR","first_seen":null,"last_seen":null,"project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"updated","tags_added":["confirmed"],"tags_removed":[],"note":"x"}],"errors":[{"indicator":"b.com","code":"not_found","status":404,"message":"Indicator not in project"}]}
+[exit 5]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/tags/add -> 200
+  {
+    "key": "a.com",
+    "tags": [
+      "confirmed"
+    ],
+    "type": "dom"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/add_note -> 200
+  {
+    "key": "a.com",
+    "note": "x",
+    "type": "dom"
+  }
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/indicators/tags/add -> 404
+  {
+    "key": "b.com",
+    "tags": [
+      "confirmed"
+    ],
+    "type": "dom"
+  }
+
+# update with nothing to change is a usage error
+$ validin project update 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d a.com
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Nothing to change.","hint":"Pass --tag, --untag or --note."}}
+[exit 2]
+[requests]
+(none)
+
+# alerts: without --date, the newest alert date is fetched
+$ validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"project alerts","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"date":"20261113","key":"evil.example","type":"A","value":"1.2.3.4"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/dates -> 200
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/20261113 -> 200
+
+# --dates lists the dates; --date picks one (dashes allowed); both together is a usage error
+$ validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --dates -o list
+[stdout]
+20261113
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/dates -> 200
+
+$ validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --date 2026-11-01
+[stdout]
+{"command":"project alerts","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","date":"2026-11-01"},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/20261101 -> 200
+
+$ validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --date 2026-11-01 --dates
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"--date and --dates are mutually exclusive."}}
+[exit 2]
+[requests]
+(none)
+
+# no alert dates yet: an empty result, exit 0
+$ validin project alerts 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"project alerts","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":0,"truncated":false,"results":[],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/alerts/dates -> 200

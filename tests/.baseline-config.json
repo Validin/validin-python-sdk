@@ -1,0 +1,12 @@
+{
+  "exe_map": {
+    ".sdk/": "harness/api_runner.py",
+    ".cli/": "harness/api_runner.py"
+  },
+  "env": {
+    "PYTHONPATH": "<REPO_ROOT>/src:<TESTS_ROOT>",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONIOENCODING": "utf-8",
+    "PYTHONHASHSEED": "0"
+  }
+}

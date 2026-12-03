@@ -1,0 +1,40 @@
+# several domains, one request each; --wildcard; table columns
+$ validin certs example.com example.org --wildcard -o table
+[stdout]
+KEY          COMMON_NAME  CERT_ISSUER  NOT_BEFORE  NOT_AFTER   FINGERPRINT_SHA256                                            ENTRIES
+example.com  example.com  R11          2026-10-01  2026-12-30  fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff…  1
+example.org  example.org  R11          2026-10-01  2026-12-30  eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…  1
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/domain/certificates/example.com?wildcard=True&limit=100 -> 200
+GET /api/axon/domain/certificates/example.org?wildcard=True&limit=100 -> 200
+
+# list prints certificate fingerprints
+$ validin certs example.com -o list
+[stdout]
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+[exit 0]
+[requests]
+GET /api/axon/domain/certificates/example.com?limit=100 -> 200
+
+# the table groups CT log entries of one certificate (ENTRIES counts them);
+# JSON keeps every entry and drops the always-null type/time fields
+$ validin certs grouped.example -o table
+[stdout]
+KEY              COMMON_NAME      CERT_ISSUER  NOT_BEFORE  NOT_AFTER   FINGERPRINT_SHA256                                            ENTRIES
+grouped.example  grouped.example  R11          2026-06-01  2027-01-01  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…  1
+grouped.example  grouped.example  R11          2026-01-01  2027-01-01  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…  3
+[stderr]
+2 results
+[exit 0]
+[requests]
+GET /api/axon/domain/certificates/grouped.example?limit=100 -> 200
+
+$ validin certs grouped.example --json
+[stdout]
+{"command":"certs","query":{"indicators":["grouped.example"],"limit":100},"count":4,"truncated":false,"results":[{"key":"grouped.example","key_type":"domain","type":"ctstream","value_type":null,"first_seen":"2025-12-01T00:00:00+00:00","last_seen":"2025-12-01T00:00:00+00:00","certificate":{"timestamp":null,"update_type":"PreCertEntry","common_name":"grouped.example","cert_issuer":"R11","issuer":{},"not_before":"2026-01-01T00:00:00+00:00","not_after":"2027-01-01T00:00:00+00:00","fingerprint":null,"fingerprint_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","domains":[],"links":[]}},{"key":"grouped.example","key_type":"domain","type":"ctstream","value_type":null,"first_seen":"2025-12-01T00:00:00+00:00","last_seen":"2025-12-01T00:00:00+00:00","certificate":{"timestamp":null,"update_type":"X509LogEntry","common_name":"grouped.example","cert_issuer":"R11","issuer":{},"not_before":"2026-06-01T00:00:00+00:00","not_after":"2027-01-01T00:00:00+00:00","fingerprint":null,"fingerprint_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","domains":[],"links":[]}},{"key":"grouped.example","key_type":"domain","type":"ctstream","value_type":null,"first_seen":"2025-12-02T00:00:00+00:00","last_seen":"2025-12-02T00:00:00+00:00","certificate":{"timestamp":null,"update_type":"X509LogEntry","common_name":"grouped.example","cert_issuer":"R11","issuer":{},"not_before":"2026-01-01T00:00:00+00:00","not_after":"2027-01-01T00:00:00+00:00","fingerprint":null,"fingerprint_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","domains":[],"links":[]}},{"key":"grouped.example","key_type":"domain","type":"ctstream","value_type":null,"first_seen":"2025-11-30T00:00:00+00:00","last_seen":"2025-11-30T00:00:00+00:00","certificate":{"timestamp":null,"update_type":"X509LogEntry","common_name":"grouped.example","cert_issuer":"R11","issuer":{},"not_before":"2026-01-01T00:00:00+00:00","not_after":"2027-01-01T00:00:00+00:00","fingerprint":null,"fingerprint_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","domains":[],"links":[]}}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/domain/certificates/grouped.example?limit=100 -> 200

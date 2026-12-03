@@ -1,0 +1,24 @@
+# bulk list --status filters client-side
+$ validin bulk list --status running
+[stdout]
+{"command":"bulk list","query":{"status":["running"]},"count":1,"truncated":false,"results":[{"key":"j2","key_type":"bulk_job_id","type":"BULK_JOB","first_seen":null,"last_seen":null,"job_id":"j2","name":"B","status":"running","total_indicators":5}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/axon/bulk/jobs -> 200
+
+# killing a job that isn't running reports not_running
+$ validin bulk kill 0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9
+[stdout]
+{"command":"bulk kill","query":{"job":"0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9"},"count":1,"truncated":false,"results":[{"key":"0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9","key_type":"bulk_job_id","type":"BULK_JOB","first_seen":null,"last_seen":null,"job_id":"0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9","status":"done","killed":false,"action":"not_running"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/axon/bulk/jobs/0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9/kill -> 200
+  {}
+
+# bulk edit with nothing to change is a usage error; no request is made
+$ validin bulk edit 0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Nothing to change.","hint":"Pass --name and/or --description."}}
+[exit 2]
+[requests]
+(none)

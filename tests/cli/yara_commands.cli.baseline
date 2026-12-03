@@ -1,0 +1,157 @@
+# every yara command needs a project (-p); without one argparse exits 2
+$ validin yara list
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"the following arguments are required: -p/--project","hint":"Run `validin yara list --help`."}}
+[exit 2]
+[requests]
+(none)
+
+# list: one row per rule, with its latest version
+$ validin yara list -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"yara list","query":{"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":null,"name":"phish_kit","added_by":null,"created_at":null,"tracked":null,"latest_version":1,"versions":[0,1],"source":null}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules -> 200
+
+# show -o list prints just the latest source
+$ validin yara show 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d -o list
+[stdout]
+rule phish_kit { strings: $a = "login" condition: $a }
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -> 200
+
+# add from a file, then from stdin; both send the source text as is
+$ validin yara add rule.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"yara add","query":{"file":"rule.yar","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"created"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/add -> 200
+  {
+    "source_text": "rule phish_kit { strings: $a = \"login\" condition: $a }"
+  }
+
+$ validin yara add - -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d < rule.yar
+[stdout]
+{"command":"yara add","query":{"file":"-","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"created"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/add -> 200
+  {
+    "source_text": "rule phish_kit { strings: $a = \"login\" condition: $a }"
+  }
+
+# a file that can't be read is a usage error
+$ validin yara add nope.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Can't read nope.yar: No such file or directory"}}
+[exit 2]
+[requests]
+(none)
+
+# edit looks up the latest version (2) and sends it with the rule name
+$ validin yara edit 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a rule.yar -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"yara edit","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","file":"rule.yar","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"updated"}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/edit -> 200
+  {
+    "name": "phish_kit",
+    "rule_id": "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a",
+    "source_text": "rule phish_kit { strings: $a = \"login\" condition: $a }",
+    "version": 2
+  }
+
+# matches: --order maps to sort_order; Host/IP splits into host and ip, Match Time becomes first_seen
+$ validin yara matches 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --order desc
+[stdout]
+{"command":"yara matches","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","order":"desc"},"count":1,"truncated":false,"results":[{"key":"evil.example","key_type":"domain","type":"YARA_MATCH","first_seen":"2026-11-13T00:00:00+00:00","last_seen":"2026-11-13T00:00:00+00:00","host":"evil.example","ip":"203.0.113.7","response":null,"path":null,"title":"Login","hash":null,"bytes_received":null,"response_date":null,"match_time":"2026-11-13T00:00:00+00:00","row_ids":[]}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/matches?page=0&pagesize=1000&sort_by=match_time&sort_order=desc -> 200
+
+# retrohunt uses the latest version when --version is not given
+$ validin yara retrohunt 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --hours 72 --notify alert
+[stdout]
+{"command":"yara retrohunt","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","hours":72,"notify":"alert"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"retrohunt_started","version":2,"lookback_hours":72,"response":{"status":"success","run_id":"run-1"}}],"errors":[]}
+[exit 0]
+[requests]
+GET /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -> 200
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/2/schedule -> 200
+  {
+    "lookback_hours": 72,
+    "notification": "alert"
+  }
+
+# lookback is bounded (168 hours); no request is made
+$ validin yara retrohunt 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --version 1 --hours 500
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"lookback_hours must be between 1 and 168"}}
+[exit 2]
+[requests]
+(none)
+
+# track a given version with chosen sources; untrack and cancel are version-less
+$ validin yara track 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --version 1 --source ip4
+[stdout]
+{"command":"yara track","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","version":1,"source":["ip4"]},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"tracking","version":1,"response":{"status":"success"}}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/1/track -> 200
+  {
+    "sources": [
+      "ip4"
+    ]
+  }
+
+$ validin yara untrack 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"yara untrack","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"untracked","response":{"status":"success"}}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/untrack -> 200
+  {}
+
+$ validin yara cancel 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --run-id run-1
+[stdout]
+{"command":"yara cancel","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","run_id":"run-1"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"retrohunt_cancelled","run_id":"run-1","response":{"status":"success"}}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/cancel -> 200
+  {
+    "run_id": "run-1"
+  }
+
+# delete needs --yes; without it nothing is sent
+$ validin yara delete 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stderr]
+{"error":{"code":"usage_error","status":null,"message":"Deleting rule 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a removes all its versions, runs and matches, and can't be undone.","hint":"Re-run with --yes to confirm."}}
+[exit 2]
+[requests]
+(none)
+
+$ validin yara delete 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d --yes
+[stdout]
+{"command":"yara delete","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","yes":true},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"deleted"}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/delete -> 200
+  {}
+
+# delete-matches posts row ids
+$ validin yara delete-matches 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a 7 8 -p 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+[stdout]
+{"command":"yara delete-matches","query":{"rule":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","row_id":["7","8"],"project":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"},"count":1,"truncated":false,"results":[{"key":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","key_type":"yara_rule_id","type":"YARA_RULE","first_seen":null,"last_seen":null,"rule_id":"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a","project_id":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","action":"matches_deleted","requested":2,"deleted":2}],"errors":[]}
+[exit 0]
+[requests]
+POST /api/project/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d/yara/rules/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a/matches/delete -> 200
+  {
+    "row_ids": [
+      7,
+      8
+    ]
+  }

@@ -1,0 +1,19 @@
+[
+ {
+  "request": "POST /api/axon/submissions/domains",
+  "times": 1,
+  "body": {
+   "status": "ok",
+   "count": 2,
+   "submitted_count": 2
+  }
+ },
+ {
+  "request": "POST /api/axon/submissions/domains",
+  "times": 1,
+  "status": 403,
+  "body": {
+   "error": "No Domains Submitted"
+  }
+ }
+]

@@ -1,0 +1,13 @@
+# --limit defaults to 100 (sent and echoed in the query); 0 sends no limit; 20000 is the maximum
+validin dns example.com
+validin dns example.com --limit 0
+validin dns example.com --limit 20000
+# out-of-range limits are usage errors (dns: 0-20000, lookalikes: up to 250); no request is made
+validin dns example.com --limit 20001 --json
+validin dns example.com --limit -1 --json
+validin lookalikes acme.com --limit 251 --json
+# registration --live rejects an explicit --limit, and sends none by default
+validin registration example.com --live --limit 5
+validin registration example.com --live
+# --types is case-insensitive, trimmed and de-duplicated
+validin dns example.com --types "ns, a,NS"

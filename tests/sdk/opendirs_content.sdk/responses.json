@@ -1,0 +1,32 @@
+[
+ {
+  "request": "GET /api/axon/opendirs/file/0123456789abcd00a1/content",
+  "times": 2,
+  "body": {
+   "result": "TVqQAA==",
+   "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "id": "0123456789abcd00a1",
+   "filename": "payload.exe",
+   "truncated": false
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/file/hash/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/content",
+  "body": {
+   "result": "TVqQAA==",
+   "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "id": "0123456789abcd00a1",
+   "filename": "payload.exe",
+   "truncated": true
+  }
+ },
+ {
+  "request": "GET /api/axon/opendirs/file/0123456789abcd00a1/content",
+  "times": 1,
+  "status": 404,
+  "body": {
+   "error": "Not Found",
+   "result": null
+  }
+ }
+]

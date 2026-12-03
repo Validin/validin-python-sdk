@@ -1,0 +1,67 @@
+[stdout]
+# 404 and 403 are recorded per indicator; the others still return
+records: 1
+errors:
+  [
+    {
+      "code": "not_found",
+      "indicator": "b.com",
+      "message": "Not Found",
+      "status": 404
+    },
+    {
+      "code": "forbidden",
+      "indicator": "c.com",
+      "message": "Not a valid domain",
+      "status": 403
+    }
+  ]
+requested:
+  [
+    "a.com"
+  ]
+
+# a 503 is retried (twice by default) and the third try succeeds
+records: 1
+errors:
+  []
+
+# backoff doubles between retries: 0.5 s, then 1 s (it already exceeds the 0.2 s rate-limit gap)
+seconds waited: 1.5
+
+# a 401 stops the whole bulk query
+bulk with a 401: raised AuthError:
+  {
+    "code": "auth_failed",
+    "message": "Invalid API key",
+    "status": 401
+  }
+
+# the portal's JSON error message is extracted; other bodies are kept as they are
+subdomains 403: raised ApiError:
+  {
+    "code": "forbidden",
+    "message": "Must provide a search query",
+    "status": 403
+  }
+subdomains 502: raised ApiError:
+  {
+    "code": "server_error",
+    "message": "<html>Bad Gateway</html>",
+    "status": 502
+  }
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/domain/dns/history/a.com -> 200
+GET /api/axon/domain/dns/history/b.com -> 404
+GET /api/axon/domain/dns/history/c.com -> 403
+GET /api/axon/domain/dns/history/flaky.com -> 503
+GET /api/axon/domain/dns/history/flaky.com -> 503
+GET /api/axon/domain/dns/history/flaky.com -> 200
+GET /api/axon/domain/dns/history/flaky2.com -> 503
+GET /api/axon/domain/dns/history/flaky2.com -> 503
+GET /api/axon/domain/dns/history/flaky2.com -> 200
+GET /api/axon/domain/dns/history/locked.com -> 401
+GET /api/axon/domain/subdomains/example.com -> 403
+GET /api/axon/domain/subdomains/gateway.com -> 502

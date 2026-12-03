@@ -1,0 +1,177 @@
+[stdout]
+# a domain's OSINT history: source, url and tags; categories and types strip the tag prefix
+class: OsintRecord
+fields:
+  [
+    "Example Block List",
+    "https://lists.example.org/block.txt",
+    [
+      "category/malicious",
+      "type/phishing"
+    ],
+    [
+      "malicious"
+    ],
+    [
+      "phishing"
+    ]
+  ]
+rows:
+  [
+    {
+      "categories": [
+        "malicious"
+      ],
+      "first_seen": "2020-08-11T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2026-12-02T00:00:00+00:00",
+      "source": "Example Block List",
+      "tags": [
+        "category/malicious",
+        "type/phishing"
+      ],
+      "type": "OSINT",
+      "types": [
+        "phishing"
+      ],
+      "url": "https://lists.example.org/block.txt"
+    },
+    {
+      "categories": [
+        "informational"
+      ],
+      "first_seen": "2020-08-11T00:00:00+00:00",
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": "2026-12-02T00:00:00+00:00",
+      "source": "Example Top Sites",
+      "tags": [
+        "category/informational",
+        "type/popularity"
+      ],
+      "type": "OSINT",
+      "types": [
+        "popularity"
+      ],
+      "url": null
+    }
+  ]
+
+# IPs use the ip route; a hash is refused
+ip rows:
+  [
+    [
+      "203.0.113.7",
+      "Example Cloud Ranges"
+    ]
+  ]
+hash: raised ValueError: osint_history supports domain, ip, or cidr indicators
+
+# the API refuses a public suffix with 403; it is a bad_request, not an auth failure
+error:
+  [
+    "ApiError",
+    "bad_request",
+    403,
+    "Cannot enumerate etld co.uk"
+  ]
+
+# bulk context: domains and IPs grouped in one POST, duplicates dropped, input order kept
+keys:
+  [
+    "example.com",
+    "bad.example.net",
+    "203.0.113.7"
+  ]
+reasons:
+  [
+    [],
+    [
+      "Example Group (Malware)"
+    ],
+    []
+  ]
+score/verdict:
+  [
+    [
+      null,
+      null
+    ],
+    [
+      null,
+      null
+    ],
+    [
+      null,
+      null
+    ]
+  ]
+first annotation:
+  {
+    "category": "risk",
+    "description": "MAGESTIC_MILLION_RANK",
+    "help_text": "The average rank of a domain on the Magestic top-N list.",
+    "key": "example.com",
+    "key_type": "domain",
+    "risk_cat": "popularity",
+    "score": 1,
+    "title": "Magestic Stable Rank: 2",
+    "value": 2,
+    "value_type": "int",
+    "weight": 11.4
+  }
+errors:
+  [
+    {
+      "code": "unsupported_indicator",
+      "indicator": "203.0.113.0/24",
+      "message": "cidr indicators are not supported here (accepted: domain, ip)",
+      "status": null
+    },
+    {
+      "code": "unsupported_indicator",
+      "indicator": "not a domain at all",
+      "message": "string indicators are not supported here (accepted: domain, ip)",
+      "status": null
+    }
+  ]
+requests: 1
+
+# batches: with a batch size of 2, three indicators take two requests
+requests: 2
+record class exported: OsintRecord
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/domain/osint/history/example.com?lookback=30&wildcard=True -> 200
+GET /api/axon/ip/osint/history/203.0.113.7?limit=5 -> 200
+GET /api/axon/domain/osint/history/co.uk -> 403
+POST /api/axon/bulk/osint/context -> 200
+  {
+    "domains": [
+      "example.com",
+      "bad.example.net"
+    ],
+    "ipv4_addresses": [
+      "203.0.113.7"
+    ],
+    "ipv6_addresses": []
+  }
+POST /api/axon/bulk/osint/context -> 200
+  {
+    "domains": [
+      "example.com",
+      "bad.example.net"
+    ],
+    "ipv4_addresses": [],
+    "ipv6_addresses": []
+  }
+POST /api/axon/bulk/osint/context -> 200
+  {
+    "domains": [],
+    "ipv4_addresses": [
+      "203.0.113.7"
+    ],
+    "ipv6_addresses": []
+  }

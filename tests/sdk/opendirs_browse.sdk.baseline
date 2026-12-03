@@ -1,0 +1,46 @@
+[stdout]
+# get_open_directory returns a model chosen by the reply's object_type
+0123456789abcd: OpenDirCrawl
+0123456789abcd0000: OpenDirDirectory
+0123456789abcd00a1: OpenDirFile
+
+# a model resolves to its own id: a directory to the directory, not its parent crawl
+directory: OpenDirDirectory
+crawl: OpenDirCrawl
+
+# a malformed id is refused before any request
+get_open_directory('xyz'): raised ValueError: Invalid open-directory id (expected 14 or 18 hex characters): 'xyz'
+
+# one page of entries: sort, order, type, page and pagesize are sent
+is an OpenDirEntry: true
+is_dir, item_count:
+  [
+    true,
+    3
+  ]
+
+# without a page, entries are fetched page by page until 'total' is reached; recursive is sent
+count: 5
+limited: true
+total: 5
+
+# an empty directory takes one request
+count: 0
+
+# bad sort, order or entry type is refused before any request
+open_directory_entries {'sort': 'date'}: raised ValueError: sort must be one of name, size, last_modified
+open_directory_entries {'order': 'up'}: raised ValueError: order must be 'asc' or 'desc'
+open_directory_entries {'entry_type': 'link'}: raised ValueError: entry_type must be 'file', 'dir', or None
+[exit 0]
+
+== REQUESTS ==
+GET /api/axon/opendirs/0123456789abcd -> 200
+GET /api/axon/opendirs/0123456789abcd0000 -> 200
+GET /api/axon/opendirs/0123456789abcd00a1 -> 200
+GET /api/axon/opendirs/0123456789abcd0000 -> 200
+GET /api/axon/opendirs/0123456789abcd -> 200
+GET /api/axon/opendirs/0123456789abcd/entries?sort=size&order=desc&type=dir&page=0&pagesize=50 -> 200
+GET /api/axon/opendirs/0123456789abcd0000/entries?sort=name&order=asc&recursive=True&pagesize=2&page=0 -> 200
+GET /api/axon/opendirs/0123456789abcd0000/entries?sort=name&order=asc&recursive=True&pagesize=2&page=1 -> 200
+GET /api/axon/opendirs/0123456789abcd0000/entries?sort=name&order=asc&recursive=True&pagesize=2&page=2 -> 200
+GET /api/axon/opendirs/0123456789abcd0000/entries?sort=name&order=asc&pagesize=1000&page=0 -> 200

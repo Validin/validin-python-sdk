@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Projects: list, get, create, edit and delete; client-side validation; API errors."""
+
+from harness import attempt, show
+from validin import Client, Project
+
+PID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+client = Client()
+
+print("# list_projects flattens each project's details and permissions into a Project")
+projects = client.list_projects()
+show("count", len(projects))
+project = projects[0]
+show("is a Project", isinstance(project, Project))
+show("id, name, indicators_count", [project.id, project.name, project.indicators_count])
+show("created", project.created)
+
+print()
+print("# get_project: auto_alerts 'false' becomes False; tags become their names")
+project = client.get_project(PID)
+show("auto_alerts", project.auto_alerts)
+show("tags", project.tags)
+show("project", project.to_dict())
+
+print()
+print("# a null project in the reply raises 'not found'")
+attempt("missing project", lambda: client.get_project(PID))
+
+print()
+print("# create_project posts name and description and returns the new project")
+project = client.create_project("My Project", "Phishing infrastructure")
+show("id", project.id)
+
+print()
+print("# names that are empty, blank or 64 characters are refused before any request")
+for name in ["", "   ", "x" * 64]:
+    attempt(f"create_project({name!r})", lambda: client.create_project(name))
+
+print()
+print("# edit_project sends only the fields given; tlp is upper-cased")
+client.edit_project(PID, tlp="amber", auto_alerts=True)
+print("# tlp=None is sent as null, to clear it")
+client.edit_project(PID, tlp=None)
+print("# with no field at all it refuses before any request")
+attempt("edit_project with no fields", lambda: client.edit_project(PID))
+
+print()
+print("# delete_project is a POST")
+attempt("delete_project", lambda: client.delete_project(PID))
+print("# an error status raises ApiError carrying the status")
+attempt("delete_project 403", lambda: client.delete_project(PID))

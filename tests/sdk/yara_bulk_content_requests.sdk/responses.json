@@ -1,0 +1,13 @@
+[
+  {"request": "POST /api/project/*/yara/rules/*/matches/delete", "body": {"deleted": 3}},
+  {"request": "POST /api/project/*/yara/rules/*/delete", "body": {"status": "success"}},
+  {"request": "GET /api/axon/bulk/jobs", "body": {"jobs": [{"job_id": "0f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9", "status": "done"}]}},
+  {"request": "POST /api/axon/bulk/jobs/*", "body": {"status": "success"}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "Unauthorized user"}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "The token is invalid."}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "The token has expired."}},
+  {"request": "GET /api/ping", "times": 1, "status": 401, "body": {"error": "A token must be passed."}},
+  {"request": "GET /api/ping", "times": 1, "status": 401, "body": {"error": "anything"}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "Not authorized"}},
+  {"request": "GET /api/ping", "times": 1, "status": 403, "body": {"error": "Unable to untrack YARA rule"}}
+]

@@ -1,0 +1,179 @@
+[stdout]
+# ping and usage (usage drops the portal's query_opts)
+ping:
+  {
+    "status": "OK"
+  }
+usage:
+  {
+    "remaining": {
+      "daily": 1
+    },
+    "usage": {}
+  }
+
+# subdomains: '*.' is stripped, limit/annotate become query params, rows carry the core fields
+all SubdomainRecord: true
+rows:
+  [
+    {
+      "first_seen": null,
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": null,
+      "type": "SUBDOMAIN",
+      "value": "a.example.com",
+      "value_type": "domain"
+    },
+    {
+      "first_seen": null,
+      "key": "example.com",
+      "key_type": "domain",
+      "last_seen": null,
+      "type": "SUBDOMAIN",
+      "value": "b.example.com",
+      "value_intel": {
+        "annotations": [],
+        "informational": {},
+        "reasons": [],
+        "score": null,
+        "verdict": null
+      },
+      "value_type": "domain"
+    }
+  ]
+core fields present: true
+
+# subdomains in bulk (one request each); an IP is refused before any request
+bulk: true
+subdomains of an IP: raised ValueError: subdomains requires a domain
+
+# a reputation row has the core fields
+row:
+  {
+    "annotations": [],
+    "first_seen": null,
+    "informational": {},
+    "key": "example.com",
+    "key_type": "domain",
+    "last_seen": null,
+    "reasons": [],
+    "score": 5,
+    "type": "REPUTATION",
+    "verdict": "benign"
+  }
+
+# envelope: a limited child makes it truncated; a failed child lands in errors
+envelope keys:
+  [
+    "command",
+    "count",
+    "errors",
+    "query",
+    "results",
+    "truncated"
+  ]
+envelope:
+  {
+    "command": "dns",
+    "count": 1,
+    "errors": [
+      {
+        "code": "not_found",
+        "indicator": "env-b.com",
+        "message": "Not Found",
+        "status": 404
+      }
+    ],
+    "query": {
+      "indicators": [
+        "env-a.com"
+      ]
+    },
+    "results": [
+      {
+        "first_seen": null,
+        "key": "env-a.com",
+        "key_type": "domain",
+        "last_seen": null,
+        "type": "A",
+        "value": "1.1.1.1",
+        "value_type": "ip"
+      }
+    ],
+    "truncated": true
+  }
+
+# a 429 stops the whole bulk query (after the rate-limit retries)
+bulk with a 429: raised ApiError:
+  {
+    "code": "rate_limited",
+    "message": "stop",
+    "status": 429
+  }
+
+# certificates in bulk: per-indicator failures are collected
+records: 1
+errors:
+  [
+    {
+      "code": "not_found",
+      "indicator": "b.com",
+      "message": "Not Found",
+      "status": 404
+    }
+  ]
+
+# fetch_content in bulk: per-hash failures are collected
+hashes:
+  [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ]
+errors:
+  [
+    {
+      "code": "not_found",
+      "indicator": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "message": "gone",
+      "status": 404
+    }
+  ]
+
+# open-directory files by hash in bulk: hashes lower-cased, lookback passed; a non-hash
+# is an invalid_indicator error without a request
+errors:
+  [
+    {
+      "code": "invalid_indicator",
+      "indicator": "not-a-hash",
+      "message": "Invalid hash (expected MD5, SHA-1, or SHA-256): 'not-a-hash'",
+      "status": null
+    }
+  ]
+
+# lookalikes: the portal's limited flag marks the results truncated
+truncated: true
+
+# host_responses has no string route: a STRING indicator raises before any request
+host_responses(STRING): raised ValueError: host_responses supports domain, ip, cidr, or hash indicators
+[exit 0]
+
+== REQUESTS ==
+GET /api/ping -> 200
+GET /api/profile/usage -> 200
+GET /api/axon/domain/subdomains/example.com?limit=50&annotate=intel -> 200
+GET /api/axon/domain/subdomains/a.com -> 200
+GET /api/axon/domain/subdomains/b.com -> 200
+GET /api/axon/domain/reputation/quick/example.com -> 200
+GET /api/axon/domain/dns/history/env-a.com -> 200
+GET /api/axon/domain/dns/history/env-b.com -> 404
+GET /api/axon/domain/dns/history/throttled.com -> 429
+GET /api/axon/domain/dns/history/throttled.com -> 429
+GET /api/axon/domain/dns/history/throttled.com -> 429
+GET /api/axon/domain/certificates/a.com -> 200
+GET /api/axon/domain/certificates/b.com -> 404
+GET /api/axon/hash/content/html/sha1/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?include_parsed=true -> 200
+GET /api/axon/hash/content/html/sha1/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb?include_parsed=true -> 404
+GET /api/axon/opendirs/file/hash/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?lookback=7 -> 200
+GET /api/axon/opendirs/file/hash/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb?lookback=7 -> 200
+GET /api/lookalike/domain/acme.com?limit=1 -> 200

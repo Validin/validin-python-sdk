@@ -1,0 +1,218 @@
+# `validin __complete [--shell S] -- WORD... CURRENT` is what the installed shell scripts call on <TAB>.
+# fish format (the default): value<TAB>description; descriptions come from the argparse help.
+# Top level: every command and group, aliases (e.g. enrich) included
+$ validin __complete --shell fish -- ''
+[stdout]
+setup	Interactively save your API key and endpoint, and set up tab completi…
+dns	DNS resolution history (A/AAAA/NS/CNAME...), extra records (--extra) …
+reputation	Reputation score, verdict and threat-intel annotations for domains an…
+enrich	Reputation score, verdict and threat-intel annotations for domains an…
+subdomains	Known subdomains of a registered domain. Results are alphabetical, so…
+lookalikes	Newly registered domains that resemble a target domain (typosquats, b…
+crawl	HTTP(S) responses Validin's crawler saw on a host, or every host that…
+certs	Certificate Transparency history: certificates issued for a domain. E…
+registration	Registration (WHOIS/RDAP) history, or a live registry lookup with --l…
+content	What a hash points at: the HTML behind a body hash (SHA-1) with its t…
+pivots	Where a value was seen on other hosts: the IPs and hosts whose crawle…
+osint	Open-source lists and feeds that included a domain, IP or CIDR (block…
+context	OSINT reputation annotations for many domains and IPs at once (1,000 …
+threat	Named threats: actors, groups and malware families, with their report…
+opendirs	Open directories: search crawls, browse their listings, download capt…
+project	Projects: create, share and annotate them; manage their indicators, a…
+yara	YARA rules in a project: write them, retrohunt, track live, read and …
+scan	Live scans: fetch a URL now from Validin's crawlers and read what cam…
+bulk	Bulk searches: list them, check progress, rename and stop them.
+submit	Submit domains for Validin to start scanning (DNS, crawling, certific…
+ping	Check the endpoint is reachable and the API key works; shows which co…
+usage	API quota: used, limit and remaining today and this month (--by-path …
+version	Installed validin-sdk version.
+commands	Describe every command, option and output field (machine-readable wit…
+[exit 0]
+[requests]
+(none)
+
+# A prefix narrows the list
+$ validin __complete --shell fish -- op
+[stdout]
+opendirs	Open directories: search crawls, browse their listings, download capt…
+[exit 0]
+[requests]
+(none)
+
+# Subcommands of a group, with their descriptions
+$ validin __complete --shell fish -- opendirs l
+[stdout]
+lookup	Open directories crawled on a domain, IP or CIDR, newest first.
+ls	List a directory (a crawl id lists its starting directory); every pag…
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- yara ''
+[stdout]
+list	YARA rules in a project.
+show	One rule: versions, tracking state and source (`-o list` prints just …
+add	Create a rule from a YARA source file.
+edit	Save new source as a new version of a rule.
+delete	Delete a rule with all its versions, runs and matches (needs --yes).
+matches	Content that matched a rule (every page is fetched).
+delete-matches	Delete a rule's matches by row ID (the row_ids field of `validin yara…
+retrohunt	Scan up to 168 hours of history with a rule version.
+cancel	Cancel a rule's running retrohunts (or just --run-id).
+track	Match new content against a rule version as it is crawled.
+untrack	Stop live matching for a rule.
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- opendirs lookup
+[stdout]
+lookup	Open directories crawled on a domain, IP or CIDR, newest first.
+[exit 0]
+[requests]
+(none)
+
+# Options of the current command (--live, --mode, --raw, --output, --json, --api-key, ...)
+$ validin __complete --shell fish -- registration example.com --
+[stdout]
+--help	show this help message and exit
+--output	Output format (default: table on a terminal, json when piped).
+--json	Shorthand for -o json.
+--api-key	API key (default: $VALIDIN_API_KEY, then the config file).
+--endpoint	API base URL (default: $VALIDIN_BASE_URL, then the config file).
+--as	Treat every indicator as this type instead of inferring it.
+--live	Query the registry now instead of history (domains, IPs, CIDRs; up to…
+--mode	Live protocol (default rdap).
+--raw	Live: return the registry's raw RDAP JSON / WHOIS text (in raw fields…
+--limit	Maximum records per indicator (default 100, max 20000; 0 = no limit, …
+--lookback	Only records seen in the last N days (not with --first-seen/--last-se…
+--first-seen	Only records first seen on or after this date (YYYY-MM-DD).
+--last-seen	Only records last seen on or before this date (YYYY-MM-DD).
+--wildcard	History: include subdomains.
+--field	History: find domains whose registration has this value in one field …
+--annotate	Attach reputation intel to each indicator in the results (adds key_in…
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- registration --mo
+[stdout]
+--mode	Live protocol (default rdap).
+[exit 0]
+[requests]
+(none)
+
+# Option choices: after the flag, after a short flag, inline after `=`, and bash's `--output`, `=` split
+$ validin __complete --shell fish -- registration x --mode ''
+[stdout]
+rdap
+whois
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- dns x -o js
+[stdout]
+json
+jsonl
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- dns x --output=j
+[stdout]
+--output=json
+--output=jsonl
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- dns x --output = j
+[stdout]
+json
+jsonl
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- project add P --tag ''
+[stdout]
+ground truth
+confirmed
+unconfirmed
+rejected
+suspected
+compromised
+[exit 0]
+[requests]
+(none)
+
+# An option's value is skipped while walking: "rdap" is --mode's value, "x" the indicator
+$ validin __complete --shell fish -- registration --mode rdap x --ra
+[stdout]
+--raw	Live: return the registry's raw RDAP JSON / WHOIS text (in raw fields…
+[exit 0]
+[requests]
+(none)
+
+# Free positionals print nothing, so the shell script falls back to file names
+$ validin __complete --shell fish -- yara add ''
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- dns exa
+[exit 0]
+[requests]
+(none)
+
+# Shell formats: bash escapes spaces and drops descriptions; zsh uses value:desc; fish value<TAB>desc
+$ validin __complete --shell bash -- project add P --tag gr
+[stdout]
+ground\ truth
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell zsh -- project add P --tag gr
+[stdout]
+ground truth
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- project add P --tag gr
+[stdout]
+ground truth
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell bash -- sc
+[stdout]
+scan
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell zsh -- sc
+[stdout]
+scan:Live scans: fetch a URL now from Validin's crawlers and read what cam…
+[exit 0]
+[requests]
+(none)
+
+$ validin __complete --shell fish -- sc
+[stdout]
+scan	Live scans: fetch a URL now from Validin's crawlers and read what cam…
+[exit 0]
+[requests]
+(none)
+
+# The hidden entry point exits 0
+$ validin __complete --shell bash -- ver
+[stdout]
+version
+[exit 0]
+[requests]
+(none)

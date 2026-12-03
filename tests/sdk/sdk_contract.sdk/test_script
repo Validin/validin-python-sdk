@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""SDK pieces the CLI contract rests on: bulk failures, envelopes, ping/usage, subdomains, bulk
+certificates / content / open-dir hashes, reputation rows, lookalike truncation."""
+
+from harness import attempt, show
+from validin import Client, SubdomainRecord
+
+CORE_FIELDS = ("key", "key_type", "type", "first_seen", "last_seen")
+
+client = Client()
+
+print("# ping and usage (usage drops the portal's query_opts)")
+show("ping", client.ping())
+show("usage", client.usage())
+
+print()
+print("# subdomains: '*.' is stripped, limit/annotate become query params, rows carry the core fields")
+results = client.subdomains("*.example.com", limit=50, annotate=True)
+show("all SubdomainRecord", all(isinstance(r, SubdomainRecord) for r in results))
+show("rows", results.to_rows())
+show("core fields present", set(CORE_FIELDS) <= set(results.to_rows()[0]))
+
+print()
+print("# subdomains in bulk (one request each); an IP is refused before any request")
+results = client.subdomains(["*.a.com", "b.com"])
+show("bulk", results.metadata.get("bulk"))
+attempt("subdomains of an IP", lambda: client.subdomains("203.0.113.7"))
+
+print()
+print("# a reputation row has the core fields")
+show("row", client.reputation("example.com").to_rows()[0])
+
+print()
+print("# envelope: a limited child makes it truncated; a failed child lands in errors")
+envelope = client.dns_history(["env-a.com", "env-b.com"]).to_envelope(
+    command="dns", query={"indicators": ["env-a.com"]})
+show("envelope keys", sorted(envelope))
+show("envelope", envelope)
+
+print()
+print("# a 429 stops the whole bulk query (after the rate-limit retries)")
+attempt("bulk with a 429", lambda: client.dns_history(["throttled.com", "env-a.com"]))
+
+print()
+print("# certificates in bulk: per-indicator failures are collected")
+results = client.certificates(["a.com", "b.com"])
+show("records", len(results.aggregate()))
+show("errors", results.errors)
+
+print()
+print("# fetch_content in bulk: per-hash failures are collected")
+results = client.fetch_content(["a" * 40, "b" * 40])
+show("hashes", [c.hash for c in results])
+show("errors", results.errors)
+
+print()
+print("# open-directory files by hash in bulk: hashes lower-cased, lookback passed; a non-hash")
+print("# is an invalid_indicator error without a request")
+client.open_directory_files_by_hash(["A" * 64, "b" * 32], lookback=7)
+results = client.open_directory_files_by_hash(["not-a-hash"])
+show("errors", results.errors)
+
+print()
+print("# lookalikes: the portal's limited flag marks the results truncated")
+show("truncated", client.lookalikes("acme.com", limit=1).truncated)
+
+print()
+print("# host_responses has no string route: a STRING indicator raises before any request")
+from validin import Indicator, IndicatorType
+attempt("host_responses(STRING)", lambda: client.host_responses(Indicator("some text", IndicatorType.STRING)))

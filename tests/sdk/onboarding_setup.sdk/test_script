@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""`validin setup` onboarding, driven in-process (it refuses to run without a terminal).
+
+getpass, input and term.select are replaced by scripted answers that echo each prompt, so the
+output reads like the terminal session. The credential check is real: it calls
+GET <endpoint>/api/profile/usage on the fake API, and each scenario picks the fake answer by
+the path prefix of the endpoint it types (/ok, /reject, /flaky, ...). Each scenario gets its
+own HOME under the fixture's temporary HOME.
+"""
+
+import json
+import os
+import stat
+from pathlib import Path
+
+from harness import attempt, show
+from validin.cli import onboarding
+from validin.cli.config import get_config_path
+
+BASE = os.environ["VALIDIN_BASE_URL"].rstrip("/")
+ROOT = Path(os.environ["HOME"])
+OFFLINE = "http://127.0.0.1:9"  # nothing listens on the discard port
+
+# setup must not pick these up from whoever runs the tests
+for var in ("SHELL", "ZDOTDIR", "XDG_CONFIG_HOME", "VALIDIN_API_KEY", "VALIDIN_BASE_URL"):
+    os.environ.pop(var, None)
+
+
+class Exhausted(Exception):
+    pass
+
+
+def script(*, keys=(), inputs=(), choices=()):
+    """Queue the answers for one run_setup; returns the queues so leftovers can be shown."""
+    queues = {"keys": list(keys), "inputs": list(inputs), "choices": list(choices)}
+
+    def take(name, prompt):
+        if not queues[name]:
+            print(f"{prompt}<no scripted answer left>")
+            raise Exhausted(f"setup asked for more {name} than were scripted")
+        return queues[name].pop(0)
+
+    def fake_getpass(prompt=""):
+        answer = take("keys", prompt)
+        print(f"{prompt}<hidden {answer!r}>")
+        return answer
+
+    def fake_input(prompt=""):
+        answer = take("inputs", prompt)
+        print(f"{prompt}{answer!r}")
+        return answer
+
+    def fake_select(title, choices, current=None):
+        print(f"{title} {list(choices)}")
+        answer = take("choices", "  selected: ")
+        print(f"  selected: {answer!r}")
+        return answer
+
+    onboarding.getpass.getpass = fake_getpass
+    import builtins
+    builtins.input = fake_input
+    onboarding.term.select = fake_select
+    return queues
+
+
+def scenario(name, shell=None):
+    home = ROOT / name
+    home.mkdir()
+    os.environ["HOME"] = str(home)
+    if shell:
+        os.environ["SHELL"] = f"/bin/{shell}"
+    else:
+        os.environ.pop("SHELL", None)
+    return home
+
+
+def run(queues):
+    cfg = attempt("run_setup returned", onboarding.run_setup)
+    left = {k: v for k, v in queues.items() if v}
+    if left:
+        show("unused answers", left)
+    return cfg
+
+
+def mode(path):
+    return oct(stat.S_IMODE(path.stat().st_mode))
+
+
+def files(home):
+    out = []
+    for root, dirs, names in os.walk(home):
+        dirs.sort()
+        out += [str((Path(root) / n).relative_to(home)) + "/" for n in dirs]
+        out += [str((Path(root) / n).relative_to(home)) for n in sorted(names)]
+    return sorted(out)
+
+
+real_verify = onboarding.verify_credentials
+
+print("# verify_credentials: one authenticated GET api/profile/usage; (ok, reason) for each outcome")
+for label, endpoint in [("200", "/ok"), ("401", "/reject"), ("403", "/forbid"), ("404", "/notvalidin"),
+                        ("429", "/busy"), ("500", "/broken"), ("200 non-JSON", "/html")]:
+    attempt(f"{label:12}", lambda: real_verify("k" * 32, BASE + endpoint))
+attempt("unreachable ", lambda: real_verify("k" * 32, OFFLINE))
+
+print()
+print("# first run, Enter keeps the default endpoint: the verified key is saved, file 0600 in a 0700 dir")
+print("# (the check is stubbed here, since the default endpoint is the real https://app.validin.com)")
+home = scenario("default_endpoint")
+calls = []
+onboarding.verify_credentials = lambda k, e: (calls.append((k, e)), (True, "Connected."))[1]
+cfg = run(script(keys=["secret-key-1234"], inputs=[""]))
+onboarding.verify_credentials = real_verify
+show("verified with", calls)
+path = get_config_path()
+show("config file", str(path.relative_to(home)))
+show("config file == returned config", json.loads(path.read_text()) == cfg)
+show("config file mode", mode(path))
+show("config dir mode", mode(path.parent))
+
+print()
+print("# a typed endpoint is verified for real and saved")
+home = scenario("typed_endpoint")
+run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok"]))
+show("config file", json.loads(get_config_path().read_text()))
+
+print()
+print("# first run: an empty key is refused until one is entered")
+scenario("key_required")
+run(script(keys=["", "good-key-5678"], inputs=[BASE + "/ok"]))
+
+print()
+print("# a rejected key can be re-entered (the second check succeeds)")
+scenario("reenter_key")
+run(script(keys=["bad-key-0000", "good-key-5678"], inputs=[BASE + "/flaky"], choices=[onboarding._RETRY]))
+
+print()
+print("# the endpoint can be changed after a failed check")
+scenario("change_endpoint")
+run(script(keys=["secret-key-1234"], inputs=[BASE + "/reject", BASE + "/ok"],
+           choices=[onboarding._CHANGE_ENDPOINT]))
+
+print()
+print("# cancel after a failed check saves nothing")
+home = scenario("cancel")
+run(script(keys=["bad-key-0000"], inputs=[BASE + "/reject"], choices=[onboarding._CANCEL]))
+show("config exists", get_config_path().exists())
+show("files", files(home))
+
+print()
+print("# save without verifying keeps the custom (unreachable) endpoint")
+scenario("save_anyway")
+run(script(keys=["key-for-pilot"], inputs=[OFFLINE], choices=[onboarding._SAVE_ANYWAY]))
+show("config file", json.loads(get_config_path().read_text()))
+
+print()
+print("# tab completion is offered for zsh; Enter, y and YES all install it, hooked into ~/.zshrc once")
+for i, answer in enumerate(["", "y", "YES"]):
+    print(f"## answer {answer!r}")
+    home = scenario(f"zsh_yes_{i}", shell="zsh")
+    run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok", answer]))
+    script_path = home / ".validin" / "completion.zsh"
+    rc = (home / ".zshrc").read_text()
+    show("script registers with compdef", "compdef _validin validin" in script_path.read_text())
+    show("rc hook lines", rc.count("# validin tab completion"))
+    show("rc sources the script", str(script_path) in rc)
+    show("files", files(home))
+
+print()
+print("# answering n skips it: no rc file is written, and setup says how to enable it later")
+home = scenario("bash_no", shell="bash")
+run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok", "n"]))
+show(".bashrc exists", (home / ".bashrc").exists())
+show("files", files(home))
+
+print()
+print("# already installed: a second setup refreshes the script without asking (no answer is scripted)")
+home = scenario("bash_refresh", shell="bash")
+run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok", "y"]))
+script_path = home / ".validin" / "completion.bash"
+script_path.write_text("stale")
+print("## second run: Enter keeps the saved key and endpoint")
+run(script(keys=[""], inputs=[""]))
+show("script refreshed", "_validin_complete" in script_path.read_text())
+show("rc hook lines", (home / ".bashrc").read_text().count("# validin tab completion"))
+
+print()
+print("# a failed completion install (here ~/.bashrc is a directory) is reported; the config is still saved")
+home = scenario("bash_install_fails", shell="bash")
+(home / ".bashrc").mkdir()
+run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok", "y"]))
+show("config exists", get_config_path().exists())
+
+print()
+print("# a shell other than bash/zsh/fish gets no offer (no answer is scripted for one)")
+scenario("tcsh", shell="tcsh")
+run(script(keys=["secret-key-1234"], inputs=[BASE + "/ok"]))

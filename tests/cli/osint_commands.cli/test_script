@@ -1,0 +1,14 @@
+# osint: the lists and feeds an indicator was on; -o list prints the sources
+validin osint example.com -o table
+validin osint example.com 203.0.113.7 -o list
+validin osint example.com --wildcard --lookback 30 -o jsonl
+# a public suffix is refused by the API: an error row, exit 1
+validin osint co.uk -o table
+# hashes aren't accepted
+validin osint 0bba4fbafe843875ad097f9310788ee6a6fc577b
+# context: annotations for many indicators in one request; duplicates dropped
+validin context example.com bad.example.net 203.0.113.7 EXAMPLE.com -o table
+validin context example.com bad.example.net -o list
+validin context bad.example.net -o jsonl
+# a CIDR is refused by the CLI before the request (an error row, partial exit)
+validin context example.com 203.0.113.0/24 -o table
